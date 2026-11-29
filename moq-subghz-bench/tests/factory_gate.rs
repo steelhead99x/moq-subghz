@@ -57,6 +57,7 @@ fn refuses_a_power_above_the_projects_cap() {
     let (ok, e) = send(&[
         "--i-have-an-antenna",
         "--transmit",
+        "--conducted",
         "--no-licence",
         "--freq-mhz",
         "915.0",
@@ -70,6 +71,7 @@ fn refuses_a_power_above_the_projects_cap() {
 fn refuses_without_the_antenna_flag_after_the_gate_passes() {
     let (ok, e) = send(&[
         "--transmit",
+        "--conducted",
         "--no-licence",
         "--freq-mhz",
         "915.0",

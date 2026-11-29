@@ -8,14 +8,14 @@ the `moq-subghz-licence` crate and how the tools use it.
 * `moq-subghz-send`, `moq-subghz-recv`, `css2015-send`, `css2015-log` and the bench crate's
   `factory-send` / `factory-bench` run the gate before they open a real
   radio (an RP2040-based device port or the board's SX1276). Transmitting needs the gate to return a permit, which
-  needs `--transmit` as well as `--i-have-an-antenna`. Without `--transmit` the senders never
+  needs `--transmit`, `--i-have-an-antenna` and `--conducted`. Without `--transmit` the senders never
   transmit; the receivers never transmit at all. The existing frequency (902-928 MHz, not within
   0.3 MHz of 925.0) and power (2 to 5 dBm) checks still run first.
 * `moq-subghz-bench` is gated too. Its orchestration commands (`run`, `rev`, `bench`, `bench-051`,
   `css2015-run`, `demo-051`) start the project's own programs, which run the gate; the bench adds
-  neither transmit flag for you, and `demo-051` runs the transmit check before it writes to the
+  no transmit opt-in flags for you, and `demo-051` runs the transmit check before it writes to the
   stick or calls the board. `factory-send` and `factory-bench` drive the **stock the HAT maker app**, which
-  cannot be queried, so they need `--transmit`, `--i-have-an-antenna` and a declaration of what the
+  cannot be queried, so they need the same transmit flags and a declaration of what the
   build on the board transmits (`--freq-mhz`, `--power-dbm`); the gate checks the declaration and runs
   on the board as well as on the laptop, before anything is read or started. **The stock build
   (868.1 MHz, up to +17 dBm) is refused**: it is outside the project's US ISM rules and the gate
@@ -42,11 +42,9 @@ the `moq-subghz-licence` crate and how the tools use it.
   permit. They still load the licence file if you give one, so a bad file is an error.
 * `css2015-log` listens only. It runs the same receive gate before opening the stick, with
   `--licence-file`, `--rx-amateur` and `--amateur` (`--transmit` has no effect).
-* **Not covered:** anything you type into a raw serial session; and the **shipped RP2040-based device firmware images**.
-  `firmware/rp2040-sx1276-fw-0.5.1.uf2` (built from the 0.5.1 source as released) still accepts any carrier and up
-  to +17 dBm on its `L` and `F` commands. `firmware/rp2040-sx1276-fw-v5.uf2` was rebuilt from the current source, which
-  refuses those, but that image has not been flashed or run, and a stick on the 0.5.1 image ignores all of this. The checks are in
-  the host tools only.
+* Current RP2040 firmware source rejects serial transmit by default. A separate
+  `conducted-tx` build allows bench transmit after a successful, in-band configuration.
+  Historical images support raw transmit and do not have this protection.
 * **Amateur transmit is not available.** The scheduler and the identification frame exist, but no
   tool sends station ID frames yet, so a transmit permit that would need them is refused
   (`moq-subghz-send` and `css2015-send` only have ISM profiles anyway). Receiving on the amateur
@@ -77,6 +75,7 @@ entered without real config. The example file holds fake placeholders that the l
 | `--licence-file PATH` | the licence file (the path only; the values are never taken from the command line) |
 | `--no-licence` | run unlicensed and do not look for a licence file anywhere (the bench passes this or `--licence-file` to every program) |
 | `--transmit` | allow transmitting. Default off: the tools never transmit. `moq-subghz-recv` has no transmit path and ignores it |
+| `--conducted` | confirm a cabled, terminated or RF-shielded setup before raw radio transmit |
 | `--rx-amateur` | receive-only use of an amateur band in unlicensed mode |
 | `--redact-licence` | write `[redacted]` instead of the ID and name in logs and reports |
 | `--amateur` (`moq-subghz-recv`, `css2015-log`) | use the amateur 33 cm profile on 902-928 MHz |

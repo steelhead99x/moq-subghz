@@ -6,11 +6,12 @@ Check your regulator's current text. This page is orientation for the project's 
 ## Host transmit controls
 
 * They **never transmit by default**, and need `--i-have-an-antenna` and `--transmit` (and the
-  licence gate, see [LICENSING.md](LICENSING.md)).
+  licence gate, see [LICENSING.md](LICENSING.md)). Raw radio operation also requires `--conducted`
+  and a cabled, terminated or RF-shielded setup.
 * 915.0 MHz and +5 dBm (about 3 mW) by default. Refused: anything outside 902-928 MHz, anything within
   0.3 MHz of 925.0 MHz, and sender power outside 2 to 5 dBm.
-* Current RP2040 firmware source also checks tuning and power for serial configuration. Older
-  firmware images can behave differently. See [HOWTO section 9](../HOWTO.md#9-radio-rules).
+* The default RP2040 build rejects serial transmit. A separate conducted bench build also checks
+  tuning and power. Historical images can still transmit. See [HOWTO section 9](../HOWTO.md#9-radio-rules).
 
 ## Sub-GHz ISM (SX1276, SX1262 and 802.11ah)
 
