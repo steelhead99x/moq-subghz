@@ -1,7 +1,7 @@
 //! The command-line side of the gate, shared by every binary that opens a radio.
 //!
-//! [`GateArgs`] holds the four flags (`--licence-file`, `--rx-amateur`, `--transmit`,
-//! `--redact-licence`); [`GateArgs::station`] loads the licence file and fixes the mode;
+//! [`GateArgs`] holds the licence and transmit flags. [`GateArgs::station`] loads the licence
+//! file and fixes the mode;
 //! [`Station`] runs the gate and is the only place that formats the licence ID and name for logs
 //! and reports.
 
@@ -35,6 +35,9 @@ pub struct GateArgs {
     /// Without it the tool never transmits.
     #[cfg_attr(feature = "cli", arg(long))]
     pub transmit: bool,
+    /// Attest to a cabled, terminated or RF-shielded bench setup for raw radio transmission.
+    #[cfg_attr(feature = "cli", arg(long))]
+    pub conducted: bool,
     /// Write [redacted] instead of the licence ID and name in logs and reports.
     #[cfg_attr(feature = "cli", arg(long))]
     pub redact_licence: bool,
@@ -103,6 +106,7 @@ impl GateArgs {
             },
             rx_amateur: self.rx_amateur,
             transmit: self.transmit,
+            conducted: self.conducted,
         })
     }
 
@@ -123,6 +127,7 @@ pub struct Station {
     redaction: Redaction,
     rx_amateur: bool,
     transmit: bool,
+    conducted: bool,
 }
 
 impl Station {
@@ -167,8 +172,7 @@ impl Station {
     }
 
     /// For a tool that cannot send station identification frames (every tool today): a transmit
-    /// permit, or why not. Refuses when the permit would need IDs on air, instead of
-    /// transmitting without them.
+    /// permit, or why not. Amateur transmit is refused. Raw bench transmit requires `--conducted`.
     pub fn check_transmit_without_station_id(
         &self,
         tuning: Tuning,
@@ -178,7 +182,8 @@ impl Station {
     ) -> Result<TxPermit, Refusal> {
         let permit = self.check_transmit(tuning, profile, encryption, auth)?;
         match permit.id_plan() {
-            IdPlan::NoIdRequired => Ok(permit),
+            IdPlan::NoIdRequired if self.conducted => Ok(permit),
+            IdPlan::NoIdRequired => Err(Refusal::ConductedSetupRequired),
             IdPlan::Schedule(_) => Err(Refusal::StationIdNotSupported),
             IdPlan::MustNotTransmit(_) => Err(Refusal::StationIdNotSchedulable),
         }
@@ -427,6 +432,27 @@ mod tests {
     }
 
     #[test]
+    fn raw_transmit_needs_conducted_setup() {
+        let mut args = GateArgs {
+            transmit: true,
+            ..GateArgs::default()
+        };
+        let open = |args: &GateArgs| {
+            args.station_in(Env::default())
+                .unwrap()
+                .check_transmit_without_station_id(
+                    Tuning::carrier(915_000_000),
+                    Profile::ISM,
+                    Encryption::None,
+                    Auth::None,
+                )
+        };
+        assert_eq!(open(&args), Err(Refusal::ConductedSetupRequired));
+        args.conducted = true;
+        assert!(open(&args).is_ok());
+    }
+
+    #[test]
     fn a_tool_without_id_frames_refuses_amateur_transmit() {
         let c = LicenceConfig::from_parts(Region::Us, Some("K1AB"), Some("Test Person")).unwrap();
         let s = Station {
@@ -435,6 +461,7 @@ mod tests {
             redaction: Redaction::Show,
             rx_amateur: false,
             transmit: true,
+            conducted: true,
         };
         let ham = Tuning::carrier(435_000_000);
         assert_eq!(

@@ -183,6 +183,8 @@ pub enum Refusal {
     StationIdNotSchedulable,
     /// `--transmit` was not passed (receive-only is the default).
     TransmitNotRequested,
+    /// A raw radio transmitter needs an explicitly confirmed RF-contained test setup.
+    ConductedSetupRequired,
 }
 
 impl fmt::Display for Refusal {
@@ -201,6 +203,7 @@ impl fmt::Display for Refusal {
             Self::AuthenticationOnAmateurProfile => write!(f, "amateur profiles use no authentication until reviewed"),
             Self::StationIdNotSupported => write!(f, "amateur transmit needs station identification frames, which this tool does not send yet"),
             Self::StationIdNotSchedulable => write!(f, "the station identification interval is too short to schedule"),
+            Self::ConductedSetupRequired => write!(f, "raw radio transmit requires --conducted and a cabled, terminated or RF-shielded test setup"),
             Self::TransmitNotRequested => write!(f, "receive-only: pass --transmit to allow transmitting"),
         }
     }

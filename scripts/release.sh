@@ -16,7 +16,7 @@
 #   from another working directory, which proves the packaged inputs resolve.
 #
 # Needs (checked before anything is built):
-# * rustup (it adds the two Rust targets; each workspace's rust-toolchain.toml picks the toolchain)
+# * rustup (it adds the Linux and RP2040 Rust targets; each workspace's rust-toolchain.toml picks the toolchain)
 # * a musl C compiler for x86-64: moq-subghz-publish builds C (aws-lc, ring) for its TLS. Either
 #   x86_64-linux-musl-gcc or musl-gcc (Debian/Ubuntu: `apt install musl-tools`), or name one in
 #   CC_x86_64_unknown_linux_musl. The ARMv7 tools are pure Rust, linked with rust-lld.
@@ -137,7 +137,14 @@ if [[ -f "$DIST/moq-subghz-$VERSION-$host_label.tar.gz" ]]; then
   echo "smoke test: css2015-table ran from the unpacked $host_label archive"
 fi
 
-cp firmware/rp2040-sx1276-fw-v5.uf2 "$DIST/"
+# A release always ships the current receive-only build, never an archived transmitter image.
+(
+  cd firmware/rp2040-sx1276-fw
+  rustup target add thumbv6m-none-eabi >/dev/null
+  cargo build --release --locked --no-default-features --target thumbv6m-none-eabi --target-dir "$BUILD/firmware"
+)
+cargo run --release --locked --target-dir "$BUILD/tools" -p moq-subghz-bench -- elf2uf2 \
+  "$BUILD/firmware/thumbv6m-none-eabi/release/rp2040-sx1276-fw" "$DIST/rp2040-sx1276-fw-rx.uf2"
 (cd "$DIST" && sha256sum -- *.tar.gz *.uf2 >SHA256SUMS)
 for t in "${TARGETS[@]}"; do
   IFS='|' read -r _ label _ _ <<<"$t"

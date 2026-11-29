@@ -9,7 +9,7 @@
 //!   F <freq_hz> <bitrate> <fdev_hz> <dbm> [preamble_bytes] [long] [force]  FSK config (CRC, whitening, default 4B preamble);
 //!                long=1: receive frames > 63 B by polling the FIFO (TX of > 63 B always refills the FIFO)
 //!   R            continuous receive; each packet -> "R <t_us> <rssi> <snr_q> <hex>"
-//!   Q <hex>      queue a packet; queued packets are sent back to back ("B <t_us>" at start, "D <t_us> <n>" when drained)
+//!   Q <hex>      queue a packet (conducted-tx build only); queued packets are sent back to back ("B <t_us>" at start, "D <t_us> <n>" when drained)
 //!   S            standby + stats      I   info      BOOT   reboot into the RP2040 USB bootloader
 //!   X            re-initialise the radio: RESET pulse, retry until RegVersion reads 0x12 ->
 //!                "X sx_version=0x12 tries=<n>"
@@ -55,6 +55,13 @@ fn tx_allowed(freq_hz: u32, dbm: u32) -> bool {
         && freq_hz.abs_diff(925_000_000) >= 300_000
         && (2..=5).contains(&dbm)
 }
+/// Refuse the whole nominal channel span at a band edge or inside the project guard.
+fn tx_span_allowed(freq_hz: u32, half_width_hz: u32) -> bool {
+    let start = freq_hz.saturating_sub(half_width_hz);
+    let end = freq_hz.saturating_add(half_width_hz);
+    start >= 902_000_000 && end <= 928_000_000 && (end < 924_700_000 || start > 925_300_000)
+}
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Pulse the radio RESET line and read `RegVersion` until it answers 0x12 (SX1276).
@@ -207,6 +214,7 @@ fn main() -> ! {
     let mut modem = Modem::Css;
     let mut ready = false;
     let mut tx_busy = false;
+    let mut tx_ready = false;
     let mut tx_started = 0u64;
     let mut tx_pkt_t = 0u64; // when the packet now on air was started (per-packet timeout)
     let mut tx_n = 0u32;
@@ -255,6 +263,11 @@ fn main() -> ! {
                             .unwrap_or(0)
                     };
                     s.clear();
+                    if matches!(cmd, b"L" | b"F" | b"X") {
+                        tx_ready = false;
+                        txq.clear();
+                        tx_busy = false;
+                    }
                     match cmd {
                         b"L" => {
                             let (f, sf, bw, cr, dbm, il) =
@@ -292,6 +305,7 @@ fn main() -> ! {
                                     let r = r0.and_then(|_| {
                                         radio.set_tx_power(PaOutput::PaBoost, dbm as i8)
                                     });
+                                    tx_ready = r.is_ok() && tx_span_allowed(f, bw / 2);
                                     modem = Modem::Css;
                                     let _ = write!(s, "OK L {} {:?}", f, r.err());
                                 }
@@ -337,6 +351,8 @@ fn main() -> ! {
                                 .and_then(|_| radio.configure_fsk(&cfg))
                                 .and_then(|_| radio.set_tx_power(PaOutput::PaBoost, dbm as i8))
                                 .and_then(|_| radio.standby());
+                            tx_ready =
+                                r.is_ok() && tx_span_allowed(f, fd.saturating_add(br.div_ceil(2)));
                             modem = Modem::Fsk;
                             state = State::Idle;
                             let _ = write!(s, "OK F {} {} {} {:?}", f, br, fd, r.err());
@@ -351,6 +367,12 @@ fn main() -> ! {
                             rx_ok = 0;
                             rx_err = 0;
                             let _ = write!(s, "OK R {:?}", r.err());
+                        }
+                        b"Q" if !cfg!(feature = "conducted-tx") => {
+                            let _ = write!(s, "ERR tx disabled");
+                        }
+                        b"Q" if !tx_ready => {
+                            let _ = write!(s, "ERR tx configure-first");
                         }
                         b"Q" => {
                             let mut p: Vec<u8, 255> = Vec::new();
@@ -381,10 +403,15 @@ fn main() -> ! {
                             let v = radio.version().unwrap_or(0);
                             let _ = write!(
                                 s,
-                                "I rp2040-sx1276-fw {} sx_version=0x{:02x} t_us={}",
+                                "I rp2040-sx1276-fw {} sx_version=0x{:02x} t_us={} tx={}",
                                 VERSION,
                                 v,
-                                now()
+                                now(),
+                                if cfg!(feature = "conducted-tx") {
+                                    "conducted"
+                                } else {
+                                    "disabled"
+                                }
                             );
                         }
                         b"X" => {

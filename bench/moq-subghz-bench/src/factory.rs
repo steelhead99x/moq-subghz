@@ -389,6 +389,9 @@ pub struct Opts {
     /// Required to transmit (the licence gate). Forwarded to the board's `factory-send`
     #[arg(long)]
     pub transmit: bool,
+    /// Required to transmit on a cabled, terminated or RF-shielded test setup.
+    #[arg(long)]
+    pub conducted: bool,
     /// The carrier the stock app on the board is built for, in MHz. No default: the app cannot be
     /// queried, so you declare it and the gate checks it (the stock build's 868.1 is refused)
     #[arg(long)]
@@ -531,6 +534,7 @@ impl Drop for RemoteDir<'_> {
 pub fn pass_plan(o: &Opts, pass: usize, dir: &str) -> [Plan; 2] {
     let lic = o.licence.resolve().flags(Side::Pi, &[]);
     let lic: String = lic.iter().map(|f| format!("{} ", shq(f))).collect();
+    let conducted = if o.conducted { " --conducted" } else { "" };
     let local = o.out.join(&o.label).join(format!("pass{pass}.chunks.txt"));
     let remote = format!("{dir}/pass{pass}.chunks.txt");
     [
@@ -541,7 +545,7 @@ pub fn pass_plan(o: &Opts, pass: usize, dir: &str) -> [Plan; 2] {
         crate::orch::ssh_plan(
             &o.pi,
             format!(
-                "{} factory-send --i-have-an-antenna --transmit --freq-mhz {} --power-dbm {} {lic}--app-dir {} {}",
+                "{} factory-send --i-have-an-antenna --transmit{conducted} --freq-mhz {} --power-dbm {} {lic}--app-dir {} {}",
                 shq(&o.pi_tool),
                 o.freq_mhz,
                 o.power_dbm,
@@ -589,7 +593,7 @@ pub fn run(o: &Opts) -> Result<()> {
     // The gate is the first thing: before a file is read, a port opened or ssh started.
     let station = o
         .licence
-        .gate_args(o.transmit)
+        .gate_args(o.transmit, o.conducted)
         .station()
         .context("licence")?;
     let permit = gate(
@@ -1067,7 +1071,10 @@ mod tests {
     fn send(tag: &str, body: &str, timeout_ms: u64) -> (Result<()>, String, Duration) {
         let _one = one_at_a_time();
         let (d, list) = fake_app(tag, body);
-        let st = LicenceOpts::default().gate_args(true).station().unwrap();
+        let st = LicenceOpts::default()
+            .gate_args(true, true)
+            .station()
+            .unwrap();
         let permit = gate(
             &st,
             Declared {
@@ -1141,7 +1148,10 @@ mod tests {
             "fs-cancel",
             "trap '' TERM; sleep 60 & echo $! > gpid; echo $$ > pid; while :; do sleep 1; done",
         );
-        let st = LicenceOpts::default().gate_args(true).station().unwrap();
+        let st = LicenceOpts::default()
+            .gate_args(true, true)
+            .station()
+            .unwrap();
         let permit = gate(
             &st,
             Declared {
@@ -1190,7 +1200,10 @@ mod tests {
     ) -> (Result<()>, String, Duration, crate::testutil::Scratch) {
         let _one = one_at_a_time();
         let (d, list) = fake_app(tag, body);
-        let st = LicenceOpts::default().gate_args(true).station().unwrap();
+        let st = LicenceOpts::default()
+            .gate_args(true, true)
+            .station()
+            .unwrap();
         let permit = gate(
             &st,
             Declared {
@@ -1275,6 +1288,7 @@ mod tests {
             pi_app_dir: "a".into(),
             i_have_an_antenna: true,
             transmit: true,
+            conducted: true,
             freq_mhz: 915.0,
             power_dbm: 5,
             licence: LicenceOpts::default(),
@@ -1309,6 +1323,7 @@ mod tests {
             pi_app_dir: "factory-bench/gps-hat".into(),
             i_have_an_antenna: false,
             transmit: true,
+            conducted: true,
             freq_mhz: 915.0,
             power_dbm: 5,
             licence: LicenceOpts::default(),
@@ -1320,7 +1335,7 @@ mod tests {
             "scp -q -o BatchMode=yes -- out/x/pass1.chunks.txt pi:/tmp/moq-bench.AAA/pass1.chunks.txt"
         );
         assert!(p[1].shell().starts_with(
-            "ssh -o BatchMode=yes -- pi 'factory-bench/moq-subghz-bench factory-send --i-have-an-antenna --transmit --freq-mhz 915 --power-dbm 5 --no-licence --redact-licence --app-dir factory-bench/gps-hat /tmp/moq-bench.AAA/pass1.chunks.txt"
+            "ssh -o BatchMode=yes -- pi 'factory-bench/moq-subghz-bench factory-send --i-have-an-antenna --transmit --conducted --freq-mhz 915 --power-dbm 5 --no-licence --redact-licence --app-dir factory-bench/gps-hat /tmp/moq-bench.AAA/pass1.chunks.txt"
         ), "{}", p[1].shell());
         // two runs on one board share no remote path, and each removes only its own directory
         let (a, b) = (
@@ -1360,7 +1375,7 @@ mod gate_tests {
 
     fn station(transmit: bool) -> Station {
         LicenceOpts::default()
-            .gate_args(transmit)
+            .gate_args(transmit, true)
             .station()
             .expect("--no-licence reads no file")
     }
@@ -1388,6 +1403,7 @@ mod gate_tests {
             pi_app_dir: "a".into(),
             i_have_an_antenna: true,
             transmit,
+            conducted: true,
             freq_mhz,
             power_dbm,
             licence: LicenceOpts::default(),
@@ -1594,6 +1610,7 @@ mod parity {
             pi_app_dir: "d".into(),
             i_have_an_antenna: true,
             transmit: true,
+            conducted: true,
             freq_mhz: 915.0,
             power_dbm: 5,
             licence: LicenceOpts::default(),
