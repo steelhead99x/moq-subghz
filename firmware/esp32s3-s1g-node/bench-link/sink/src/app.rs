@@ -2,6 +2,8 @@
 //! It never transmits anything except the small control replies (ACK, RESULT, PONG).
 use hn_bench_fw as fw;
 use hn_config as cfg;
+
+const _: () = cfg::assert_role("bench-sink");
 use hn_platform::net::UdpSocket;
 use hn_platform::{link, os};
 use s1g_link_bench::engine::Sink;

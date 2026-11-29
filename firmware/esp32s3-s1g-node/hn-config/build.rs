@@ -7,6 +7,8 @@ use std::{env, fs, path::PathBuf};
 #[path = "src/parse.rs"]
 #[allow(dead_code)]
 mod parse;
+#[path = "src/radio_use.rs"]
+mod radio_use;
 
 fn die(msg: &str) -> ! {
     eprintln!("hn-config: {msg}");
@@ -49,6 +51,13 @@ fn main() {
     let on_target = env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("xtensa");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| die(&format!("cannot read {}: {e}", path.display())));
     let mut t: toml::Table = text.parse().unwrap_or_else(|e| die(&format!("{}: {e}", path.display())));
+    let operation = t.get("regulatory").map(|value| {
+        value.as_table().and_then(|section| section.get("operation")).and_then(toml::Value::as_str)
+            .unwrap_or_else(|| die("[regulatory] operation must be a string"))
+    });
+    let raw_transmit = matches!(app.as_str(), "relay" | "relay915") && opt_b(&t, "transmit", false);
+    radio_use::validate(operation, on_target, app == "relay915", raw_transmit)
+        .unwrap_or_else(|reason| die(reason));
     // The 915 MHz only relay has no 802.11ah and no sealing: whatever the file says, it gets inert
     // placeholders, so no 802.11ah credential and no sealing key can reach its image.
     let text = if app == "relay915" {
@@ -177,6 +186,7 @@ fn main() {
     let _ = writeln!(o, "pub const BURST: u32 = {};", n(&t, "camera", "burst", 1, 1000));
     let _ = writeln!(o, "pub const REPORT_S: u64 = {};", n(&t, "camera", "report_s", 1, 3600));
     m.emit(&mut o);
+    let _ = writeln!(o, "const CONFIGURED_ROLE: &str = {app:?};");
     emit_radio915(&t, &mut o, &app, &key_hex);
     emit_s1g(&t, &mut o);
     fs::write(PathBuf::from(env::var("OUT_DIR").unwrap()).join("config.rs"), o).unwrap();

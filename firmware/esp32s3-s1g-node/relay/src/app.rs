@@ -12,6 +12,8 @@
 use alloc::string::String;
 use core::net::SocketAddrV4;
 use hn_config as cfg;
+
+const _: () = cfg::assert_role("relay");
 use hn_core::relay::{Egress, RelayCore, CACHE_MAX};
 use hn_core::report::Lines;
 use hn_platform::net::UdpSocket;

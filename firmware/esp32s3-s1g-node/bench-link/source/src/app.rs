@@ -2,6 +2,8 @@
 //! Transmits only on the 802.11ah link (US 902-928 MHz, the SDK's own US channel list, no TX power override).
 use hn_bench_fw as fw;
 use hn_config as cfg;
+
+const _: () = cfg::assert_role("bench-source");
 use hn_platform::net::UdpSocket;
 use hn_platform::{link, os};
 use s1g_link_bench::engine::{crypto_microbench, Cipher as _, Source};

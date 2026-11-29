@@ -15,6 +15,14 @@ Run the host-testable packages with `cargo +stable test --locked --manifest-path
 
 The build wrapper uses the Espressif Rust toolchain, ESP-IDF and its tools, and the board's vendor SDK for the 802.11ah path. See `build.sh` and its build-tool help for the cache layout and role-specific flags. Set the local configuration by path, starting with an example under `local/`. Confirm the actual board revision, wiring, radio configuration, and permission to transmit before making an image for a hardware run.
 
+Every hardware image that can transmit must explicitly select an operating setup in its private
+TOML file. Set `[regulatory]` with `operation = "part15"` for a verified, authorized module
+integration operated within its FCC grant and installation conditions. The raw 915 MHz
+bridge transmit path only builds with `operation = "conducted"`, for a cabled and terminated
+or RF-shielded test setup. A standalone `relay915` with transmit disabled does not need an operating
+setup. The 802.11ah subscriber and benchmark sink still transmit management and data-link frames.
+Part 97 transmit is unsupported. See [radio rules](../../docs/REGULATORY.md).
+
 The import was checked on the host. The ESP-IDF board image was not rebuilt or flashed for this import. The local configuration and generated board images can contain secrets. Keep them out of Git and do not redistribute images made from a provisioned configuration.
 
 The node, relay, and SX1262 sources come from the maintainer's board workspace at `894f3f2f3ea2c892fd79d4c65f81a1aa22701ff0`, with local paths rewired to the shared embedded framing core and the host wire reference.

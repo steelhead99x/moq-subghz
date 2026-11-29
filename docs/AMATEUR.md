@@ -1,7 +1,7 @@
-# Amateur radio and amateur satellite bridge (PLANNED, NOT STARTED)
+# Amateur radio reception and proposed satellite bridge
 
-**Status: planned. Nothing here is implemented. No code in this repo transmits or receives on an amateur
-band, and none will be enabled until the licence and callsign conditions below are met.**
+**Current status.** The host tools provide an explicit amateur receive profile. Part 97 transmit
+is disabled. A licence file cannot enable it. The wider satellite bridge is planned.
 
 ## The idea
 
@@ -25,36 +25,35 @@ satellites' own documentation and the AMSAT pages above.
 
 1. **Receive side first, SSTV first.** Then telemetry and APRS, then voice and Codec2, all under one
    object model.
-2. **Receive-only and recording and replay** for amateur bands. The owner is not licensed yet. **No
-   amateur-band transmit code path is enabled** until a licence and a callsign are set in a private
-   config that is never committed.
+2. **Receive-only, recording and replay** on amateur profiles. An issued callsign and a designated
+   control operator are among the prerequisites for any future transmit implementation.
 3. Receiving amateur signals generally needs no licence. **Verify your local rules.**
 4. Encryption is off. See the next section.
 
 ## Hard rules
 
-* **Amateur bands generally prohibit encryption and messages with obscured meaning.** In the US this is
-  [47 CFR 97.113](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97/subpart-A/section-97.113);
-  many other countries have similar rules. Check yours.
-* A **licensed operator** is required, and **station identification (a callsign)** must be sent as the rules
-  require.
-* **Third-party and content rules** apply: what may be relayed for others, and what content is allowed,
-  differs. An internet-to-RF path (a viewer on the internet causing an amateur transmission) raises these questions
-  and needs a control operator. RF-to-internet republishing of what you receive is a separate question: verify it too.
-* **Satellite uplinks** have coordination and frequency rules from the satellite's operators and IARU
-  coordination. Follow the satellite's own documentation.
-* Digital methods generally must be publicly documented. The moq-subghz frame format is open source, but
-  confirm what your rules require.
+* FCC rules generally prohibit obscuring the meaning of amateur messages. Keep sealing and
+  link-layer confidentiality off any future amateur transmit path.
+  [47 CFR §97.113](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97#p-97.113(a)(4))
+* An authorized control operator must operate within their privileges. The transmitting station
+  sends its assigned callsign on its transmitting channel at the end of each communication and
+  at least every ten minutes during a communication, using an identification method the rule allows.
+  [47 CFR §§97.105 and 97.119](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97#97.119)
+* Public broadcasts, regular traffic reasonably served by other radio services, and transmissions
+  with a pecuniary interest are restricted. Check third-party and automatic-control rules before
+  considering an internet-to-RF path, and verify separately whether received content may be republished.
+  [47 CFR §§97.109, 97.113, 97.115 and 97.221](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97)
+* Check the permitted emissions, sharing requirements and power for the station location and
+  frequency. The 33 cm amateur allocation is 902–928 MHz in ITU Region 2, with additional sharing
+  and geographic restrictions. Satellite operation has its own allocation and coordination rules.
+  [47 CFR §§97.301, 97.303, 97.305, 97.307 and 97.313](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97)
 
-## What this means for the code (planned)
+## Code and operating profiles
 
-* The current **ChaCha20-Poly1305 sealing must be off** on any amateur-band profile. That includes the
-  AES payload in the uplink-style frames of `css2015`.
-* The planned region and profile system must enforce it, for example a profile flag
-  `encryption = "forbidden"`, a required callsign, and **no transmit without a configured callsign**.
-* Objects are **signed (authentication only)** or sent in the clear with callsign ID. Whether even a
-  signature is acceptable is rule-dependent, so the default for an amateur profile is none, until reviewed.
-* The tools must **refuse to transmit** otherwise. Nothing of this exists yet.
+The amateur receive profile rejects sealing and authentication settings. The host transmit tools
+do not implement station identification, and the ESP32-S3 node build rejects amateur operation.
+Do not run an ISM transmit profile under an amateur licence as a substitute. The frame format being
+public and the hardware operating within 902–928 MHz are insufficient to enable Part 97 transmit.
 
 ## Bridge directions (plausible, all planned)
 

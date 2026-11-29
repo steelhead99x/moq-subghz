@@ -3,6 +3,11 @@
 # committed. The firmware build refuses a config that still says REPLACE_ME.
 # Country code is fixed to US in the SDK shim; STA mode only; no TX power setting exists.
 
+# Add this section in your private file for a transmitting build after verifying the setup.
+# Part 15 applies only to the authorized module integration. The raw bridge requires conducted.
+# [regulatory]
+# operation = "part15"  # or "conducted" for an RF-contained test
+#
 [network]
 network_name = "REPLACE_ME_NETWORK"        # the 802.11ah AP's name (the AP is the owner's)
 network_key  = "REPLACE_ME_NETWORK_KEY"    # SAE passphrase; ignored for OWE and OPEN

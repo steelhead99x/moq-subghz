@@ -7,6 +7,8 @@
 use alloc::string::String;
 use core::net::SocketAddrV4;
 use hn_config as cfg;
+
+const _: () = cfg::assert_role("subscriber");
 use hn_core::report::Lines;
 use hn_core::subscriber::SubTracker;
 use hn_core::JOIN_MAGIC;

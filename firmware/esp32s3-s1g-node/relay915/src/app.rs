@@ -8,6 +8,8 @@
 use alloc::string::String;
 use s1g_node_core::wire::{FrameHdr, MAX_FRAME};
 use hn_config as cfg;
+
+const _: () = cfg::assert_role("relay915");
 use hn_core::bridge915::Bridge915;
 use hn_core::report::Lines;
 use hn_platform::radio915::{self, Fsk915, InitError};

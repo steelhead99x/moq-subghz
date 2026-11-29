@@ -6,6 +6,8 @@
 use alloc::string::String;
 use core::net::SocketAddrV4;
 use hn_config as cfg;
+
+const _: () = cfg::assert_role("camera-publisher");
 use hn_core::publisher::{BurstPacer, FramePacer, LinkAction, LinkGuard, PubStats};
 use hn_core::report::Lines;
 use hn_platform::camera::Camera;

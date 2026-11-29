@@ -7,8 +7,22 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod parse;
+#[cfg(test)]
+mod radio_use;
 
 include!(concat!(env!("OUT_DIR"), "/config.rs"));
+
+/// Refuse an image built with another application's radio configuration.
+pub const fn assert_role(expected: &str) {
+    let actual = CONFIGURED_ROLE.as_bytes();
+    let expected = expected.as_bytes();
+    assert!(actual.len() == expected.len(), "HN_APP does not match the firmware role");
+    let mut index = 0;
+    while index < actual.len() {
+        assert!(actual[index] == expected[index], "HN_APP does not match the firmware role");
+        index += 1;
+    }
+}
 
 /// True when the example (placeholder) file was used; the xtensa build refuses this.
 pub const IS_EXAMPLE: bool = CONFIG_IS_EXAMPLE;
