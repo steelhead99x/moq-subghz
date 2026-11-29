@@ -1,0 +1,11 @@
+[package]
+name = "hn-config"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Build-time node configuration (gitignored TOML) as Rust consts, plus the shared address and key parsers"
+build = "build.rs"
+
+[build-dependencies]
+toml = "0.8"

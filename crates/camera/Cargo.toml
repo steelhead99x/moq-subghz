@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["cam-seal", "cam-link", "cam-app", "cam-gateway", "cam-bench", "s1g-node-core"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+# Shared MoQ framing + per-object sealing (moq-subghz-wire v5, no_std, byte compatible with the
+# std reference). Same crate the 802.11ah camera-publisher / relay / subscriber images use.
+s1g-node-core = { path = "s1g-node-core", default-features = false }
+# Same rind rev s1g-node-core pins, so one copy of rind in the lock file.
+rind = { git = "https://github.com/kixel-ai/rind", rev = "8a5977adb9c32ea2ed010c400f5ffbdcdec14b47" }
+
+[profile.release]
+opt-level = 3

@@ -1,0 +1,15 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+description = "esp-idf-build: builds one 802.11ah node image (Rust staticlib + the ESP-IDF project). Never flashes, never opens a serial port."
+publish = false
+
+# Standalone (like tools/leak-scan): not a member of the xtensa workspace, builds on the host.
+[workspace]
+
+[dependencies]
+toml = "0.8"
+# Readable symbol names in the stack depth report (stack.rs).
+rustc-demangle = "0.1"

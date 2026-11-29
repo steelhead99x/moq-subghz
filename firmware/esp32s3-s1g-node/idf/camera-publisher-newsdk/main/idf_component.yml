@@ -1,0 +1,6 @@
+# Station built against the newer SDK release (build.sh --new-sdk): S1G_SDK_ROOT is that release.
+dependencies:
+  mmregdb:
+    path: $S1G_SDK_ROOT/framework/src/mmregdb
+  espressif/esp32-camera: "^2.0.13"
+  idf: ">=5.1.0"

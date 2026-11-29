@@ -1,0 +1,8 @@
+# Extra settings for images built with build.sh --mesh (2.4 GHz ESP-WIFI-MESH next to 802.11ah).
+# Wi-Fi and lwIP buffers may live in PSRAM: internal RAM is shared with the 802.11ah driver, rind
+# sealing buffers and the camera. (Sense variant has 8 MB PSRAM, see docs/backbone-mesh.md.)
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# Mesh child count per node is set in code (4); keep the Wi-Fi RX/TX buffer counts modest.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=8
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+# No TX power override anywhere: ESP-IDF's default (CONFIG_ESP_PHY_MAX_WIFI_TX_POWER) stays.

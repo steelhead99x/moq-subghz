@@ -1,0 +1,7 @@
+link,res,esp_q,frame_bytes,max_sustained_fps,latency_ms,frame_drop_pct,goodput_kbps,psnr_db,ssim,min_fps_target
+wifi,VGA,12,14411,22.222,84.8,0.00,2562.0,71.39,0.9999,10
+halow-1mhz-mcs2,VGA,12,14411,2.922,374.1,5.00,336.9,71.39,0.9999,2
+halow-1mhz-mcs2-packed,VGA,12,14411,5.222,239.3,0.67,602.0,71.39,0.9999,2
+halow-2mhz-mcs7-packed,VGA,12,14411,21.778,92.7,2.00,2510.7,71.39,0.9999,5
+subghz-gfsk-300k,QQVGA,10,2898,0.758,142.0,1.67,17.6,49.39,0.9906,0.5
+subghz-lora-sf7-500k,QQVGA,10,2898,0.063,1598.9,0.00,1.5,49.39,0.9906,0.05

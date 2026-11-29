@@ -1,0 +1,13 @@
+[package]
+name = "wsbench"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "no_std line-protocol writer and median helper shared by firmware and host tests"
+[dependencies]
+
+[dev-dependencies]
+# Independent check that the shared KAT vectors are right.
+chacha20poly1305 = "0.10"
+ed25519-dalek = { version = "2", default-features = false }

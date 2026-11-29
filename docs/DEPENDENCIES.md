@@ -20,6 +20,12 @@ versions in `Cargo.lock`, which CI uses unchanged (`--locked`).
 * To move the pin: change the `rev`, run `cargo update -p rind`, re-run the wire tests including
   the golden sealed vectors, and say so in the PR (a changed AEAD can change what goes on the air).
 
+## Embedded camera and node sealing
+
+The [camera workspace](../crates/camera/Cargo.toml) and ESP32-S3 node share the embedded wire core. Both pin rind to public upstream revision `8a5977adb9c32ea2ed010c400f5ffbdcdec14b47`. The existing host workspace keeps its own pin. The embedded core tests interoperability against the host wire implementation.
+
+For older ESP32 builds that need a patched rind checkout, use the applicable no_std patches (0001–0006 in the original hardware patch series) from the maintainer's rind-hardware workspace. Keep that checkout local and point Cargo at it for the device build. This repository does not vendor the hardware patch series.
+
 ## Toolchains
 
 `rust-toolchain.toml` pins 1.90.0, the version CI builds the workspace with.

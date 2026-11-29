@@ -1,0 +1,9 @@
+# Camera publisher (build.sh camera-publisher, with or without --new-sdk). Overrides the 8192 byte
+# main task stack in sdkconfig.defaults.common.
+#
+# The static stack gate (xtask, 5e737e8) requires 6144 bytes free at the deepest direct chain from
+# main_task. On b5a7a4b that chain is 5008 bytes and goes through esp_camera_init and newlib printf
+# (ESP-IDF, not the app loop): 8192 leaves 3184 free and the build is refused. 16384 leaves 11376.
+# The frames are inside the camera driver, so a larger main stack is what the gate is measuring.
+# Relay images already use 16384 via sdkconfig.defaults.r915. This fragment is camera builds only.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
