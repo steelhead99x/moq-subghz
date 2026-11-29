@@ -1,0 +1,3 @@
+dependencies:
+  espressif/esp32-camera: "^2.0.13"
+  idf: ">=5.1.0"

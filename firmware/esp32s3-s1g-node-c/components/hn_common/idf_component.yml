@@ -1,0 +1,10 @@
+dependencies:
+  idf: ">=5.1.0"
+  mmutils:
+    path: $S1G_SDK_ROOT/framework/src/mmutils
+  morselib:
+    path: $S1G_SDK_ROOT/framework/morselib
+  mm_shims:
+    path: $S1G_SDK_ROOT/framework/mm_shims
+  mmipal:
+    path: $S1G_SDK_ROOT/framework/src/mmipal

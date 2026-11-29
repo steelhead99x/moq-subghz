@@ -1,0 +1,9 @@
+[package]
+name = "hn-mesh"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "no_std logic of the 2.4 GHz ESP-WIFI-MESH backbone: datagram framing, SNTP-lite and mesh time packets, clock offset estimation, replication dedup"
+
+[dependencies]

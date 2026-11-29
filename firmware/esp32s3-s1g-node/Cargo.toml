@@ -1,0 +1,25 @@
+# Rust ports of the 802.11ah node apps (see README.md). NOT part of the host workspace (root
+# Cargo.toml `exclude`): the app crates only build for xtensa-esp32s3-none-elf with the esp
+# toolchain, via build.sh. Host tests: `cargo test` here runs hn-config and hn-core only.
+[workspace]
+resolver = "2"
+members = ["hn-config", "hn-core", "sx1262", "hn-s1gbus", "hn-s1g", "hn-platform", "hn-sdk-bindgen", "camera-publisher", "relay", "relay915", "subscriber", "bench-link/core", "bench-link/cfg", "bench-link/fw", "bench-link/sink", "bench-link/source", "mesh-backbone/hn-mesh", "mesh-backbone/hn-mesh-sys", "mesh-backbone/backbone-collector", "mesh-backbone/mesh-sim"]
+default-members = ["hn-config", "hn-core", "sx1262", "hn-s1gbus", "hn-s1g", "bench-link/core", "mesh-backbone/hn-mesh", "mesh-backbone/hn-mesh-sys", "mesh-backbone/backbone-collector", "mesh-backbone/mesh-sim"]
+
+[workspace.package]
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+# Relay 1 decodes the camera's JPEGs on board (hn-core cam915): the decoder is the conversion's hot loop and is built for
+# speed, everything else for size. Same bytes either way (integer code); MEASURED with hn-core/tests/cam915_profile.rs:
+# 11 percent fewer instructions for a QVGA decode than at "s" (host, no auto-vectorisation). The relay 1 image grew by
+# 880 bytes with every change of this branch together.
+[profile.release.package.zune-jpeg]
+opt-level = 3

@@ -103,13 +103,13 @@ jobs:
         with:
           persist-credentials: false
       # moq.dev's crates need a newer Rust than the radio workspace's 1.90; the pin matches
-      # moq-subghz-publish/rust-toolchain.toml, so a new stable lint cannot break the gate unannounced.
+      # crates/moq-subghz-publish/rust-toolchain.toml, so a new stable lint cannot break the gate unannounced.
       - uses: dtolnay/rust-toolchain@547f64eaa184fd62768e02b77019e5408713ca53 # pinned action commit; the toolchain is the `toolchain` input
         with:
           toolchain: 1.100.0
           components: rustfmt, clippy
       - name: fmt, clippy, test (publishes through an in-process MoQ relay)
-        working-directory: moq-subghz-publish
+        working-directory: crates/moq-subghz-publish
         run: |
           cargo fmt --all --check
           cargo clippy --all-targets --locked -- -D warnings
@@ -178,3 +178,20 @@ jobs:
           cargo fmt --all --check
           cargo clippy --release --locked --target thumbv6m-none-eabi -- -D warnings
           cargo build --release --locked --target thumbv6m-none-eabi
+
+  # 802.11ah (HaLow) node firmware: host tests of the board-independent crates. The board images
+  # need the esp toolchain and the module vendor's SDK, so they are built on a workstation (see
+  # firmware/esp32s3-s1g-node/README.md), not here.
+  halow-firmware-host:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@547f64eaa184fd62768e02b77019e5408713ca53 # pinned action commit; the toolchain is the `toolchain` input
+        with:
+          toolchain: 1.90.0
+      - name: hn-config and hn-core tests
+        working-directory: firmware/esp32s3-s1g-node
+        run: cargo test -p hn-config -p hn-core

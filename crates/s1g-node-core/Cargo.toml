@@ -1,0 +1,37 @@
+[package]
+name = "s1g-node-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "no_std moq-subghz-wire framing, fragmentation, reassembly and sealing for the 802.11ah nodes, with a C FFI (staticlib for xtensa-esp32s3-none-elf)"
+
+[lib]
+# The firmware build adds the staticlib with `cargo rustc --crate-type staticlib` (needs the `runtime` feature).
+crate-type = ["rlib"]
+
+[dependencies]
+# AEAD backend 1 (default): rind from upstream kixel-ai/rind (github.com/moq-dev/rind redirects there), pinned by rev
+# (the repo has no tags). firmware-esp32s3-bench and firmware-nrf52840-lr1110-bench pin the same rev, so rind numbers
+# are comparable across the targets. The owner's fork steelhead99x/rind carries ESP32-S3 speed-ups that upstream lacks;
+# to use them for a benchmark only, see the [patch] snippet in docs/rind-upstream.md. Not the default.
+rind = { git = "https://github.com/kixel-ai/rind", rev = "d2dc35bd796aaadc42df56aee0f1526cdee94b66", optional = true }
+# AEAD backend 2: RustCrypto, selected with `--no-default-features --features rustcrypto`.
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"], optional = true }
+hkdf = { version = "0.12", default-features = false, optional = true }
+sha2 = { version = "0.10", default-features = false, optional = true }
+# Only for the custom backend that rind needs on xtensa (see src/runtime.rs).
+getrandom = { version = "0.4", optional = true }
+
+[features]
+default = ["rind"]
+rind = ["dep:rind"]
+rustcrypto = ["dep:chacha20poly1305", "dep:hkdf", "dep:sha2"]
+# Firmware runtime pieces (global allocator over libc malloc, panic handler, getrandom
+# backend over esp_fill_random). Off for host builds and tests.
+runtime = []
+runtime-getrandom = ["runtime", "dep:getrandom"]
+
+[dev-dependencies]
+# Conformance reference: the real std implementation of the wire format.
+moq-subghz-wire = { path = "../moq-subghz-wire" }

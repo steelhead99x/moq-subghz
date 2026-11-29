@@ -85,7 +85,7 @@ for t in "${TARGETS[@]}"; do
   rustup target add "$triple" >/dev/null
   cargo build --release --locked --target "$triple" --target-dir "$BUILD/workspace" "${WORKSPACE_PKGS[@]}"
   if [[ $publish == yes ]]; then
-    (cd moq-subghz-publish && rustup target add "$triple" >/dev/null &&
+    (cd crates/moq-subghz-publish && rustup target add "$triple" >/dev/null &&
        cargo build --release --locked --target "$triple" --target-dir "$BUILD/publish")
   fi
   name="moq-subghz-$VERSION-$label"

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### One repo for HaLow, sub-GHz and the camera links
+
+* New layout: `crates/` (all shared Rust), `bench/`, `firmware/<board>/`, `results/<date>/`, `docs/`.
+  The existing `moq-subghz-*` crates and radios moved into `crates/` and `bench/`; package names are unchanged,
+  so git dependencies on this repo still resolve.
+* HaLow (802.11ah) node, relay and subscriber firmware for the ESP32-S3 + MM6108, with the SX1262 driver,
+  in `firmware/esp32s3-s1g-node` (C reference in `firmware/esp32s3-s1g-node-c`). Its shared core
+  `s1g-node-core` and helpers (`moq-fec`, `wsbench`, `tracker-screen-codec`) are workspace crates, and
+  `s1g-node-core` now uses this repo's `moq-subghz-wire` by path instead of a pinned git copy.
+* Camera crates: `cam-seal` (rind end to end), `cam-link` (Wi-Fi, HaLow and sub-GHz profiles),
+  `cam-app`, `cam-gateway`, and `bench/cam-bench`. One rind revision for the whole workspace.
+* Emulated camera-link results in `results/2026-11-29/cam-transport-emulated` (not measured on air).
+* Shorter README.
+
 ### Release packaging and bench fixes (review of v0.1.0)
 
 * `scripts/release.sh` builds the Linux archives against musl (statically linked: no glibc

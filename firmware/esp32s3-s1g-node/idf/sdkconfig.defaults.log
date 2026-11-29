@@ -1,0 +1,4 @@
+# HN_SDK_LOG=1 builds: more ESP-IDF and supplicant logging on the console (the vendor library's own level is fixed at build time).
+CONFIG_LOG_DEFAULT_LEVEL_DEBUG=y
+CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y
+CONFIG_ESP_WIFI_DEBUG_PRINT=y

@@ -1,0 +1,25 @@
+[package]
+name = "hn-sdk-bindgen"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Alternative to the C link shim: bindgen over the vendor SDK headers (read from S1G_SDK_ROOT at build time, never copied) and the STA bring-up in Rust"
+build = "build.rs"
+
+[dependencies]
+hn-config = { path = "../hn-config" }
+hn-core = { path = "../hn-core" }
+# Typed station events, event ring and join tracker (no_std, host-tested).
+hn-s1g = { path = "../hn-s1g" }
+
+[features]
+# AP role (EXPERIMENT, build-only) against the SDK release that has the AP API: also binds mmregdb.h and
+# brings the link up as an access point (`up()` becomes the AP bring-up).
+ap = ["new-sdk"]
+# The newer SDK release (2.10.4 API) with the STATION role: binds mmregdb.h too, so a station image can be built
+# against the same release as the AP (experiment, build.sh --new-sdk). `ap` implies it.
+new-sdk = []
+
+[build-dependencies]
+bindgen = { version = "0.71", default-features = false, features = ["runtime"] }

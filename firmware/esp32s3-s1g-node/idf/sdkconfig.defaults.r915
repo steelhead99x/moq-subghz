@@ -1,0 +1,11 @@
+# 915 MHz bridge build (build.sh relay --radio915): the SPI device is added by hn_radio915.c.
+# Main task stack: the relay loop with the 915 MHz senders and relay 1's camera input (sealed object open, key derive) runs on
+# it. MEASURED: an 8 KiB stack overflowed at app_main on relay 1 (css10, camera mode). 16 KiB, checked at build time by xtask
+# (the app's run() frame from the ELF plus a margin must fit), and reported at run time (main_stack_free_bytes).
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
+# CPU clock: 160 MHz, like every other image (the ESP-IDF default, so nothing is set here). 240 MHz only when the private config
+# says `[build] cpu_mhz = 240` (xtask sdk_tuning). MEASURED: css15 relay 1 built at 240 MHz crash-looped on the owner's relay 1
+# USB supply (17 boots in 40 s, every one "reset reason 1 (POWERON)", the USB device re-enumerating about every 2.3 s) while
+# css12 at 160 MHz ran on the same board and supply. 240 MHz with the 802.11ah radio and PSRAM starting needs a stiffer supply
+# (short cable, powered hub or a bench supply); the conversion is then about 1.5x faster (docs/E2E-CHAIN-RUNBOOK.md).
+# The brownout detector stays as ESP-IDF sets it (CONFIG_ESP_BROWNOUT_DET=y, level 7, the highest threshold): never disable it.

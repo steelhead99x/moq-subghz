@@ -1,17 +1,46 @@
 [workspace]
 resolver = "2"
 members = [
-    "moq-subghz-licence",
-    "radios/moq-subghz-radio-emu",
-    "moq-subghz-report", "moq-subghz-wire", "moq-subghz-pi", "moq-subghz-send", "moq-subghz-recv", "moq-subghz-css2015", "moq-subghz-link", "radios/moq-subghz-radio-sx1276", "moq-subghz-bench"]
-# moq-subghz-publish needs Rust 1.91 for the moq.dev crates; it builds on its own.
-exclude = ["vendor/sx1276", "firmware/rp2040-sx1276-fw", "moq-subghz-publish"]
+    # sub-GHz LoRa / CSS: wire format, link, radios, tools
+    "crates/moq-subghz-wire",
+    "crates/moq-subghz-link",
+    "crates/moq-subghz-licence",
+    "crates/moq-subghz-report",
+    "crates/moq-subghz-pi",
+    "crates/moq-subghz-send",
+    "crates/moq-subghz-recv",
+    "crates/moq-subghz-css2015",
+    "crates/moq-subghz-radio-emu",
+    "crates/moq-subghz-radio-sx1276",
+    # HaLow (802.11ah) shared node core and helpers, host-testable
+    "crates/s1g-node-core",
+    "crates/moq-fec",
+    "crates/wsbench",
+    "crates/tracker-screen-codec",
+    # camera: one firmware core, three links (Wi-Fi, HaLow, sub-GHz), rind end to end
+    "crates/cam-seal",
+    "crates/cam-link",
+    "crates/cam-app",
+    "crates/cam-gateway",
+    # benchmarks
+    "bench/moq-subghz-bench",
+    "bench/cam-bench",
+]
+# Own workspaces: moq-subghz-publish needs Rust 1.91+ for the moq.dev crates; the firmware builds
+# for its board targets.
+exclude = ["vendor/sx1276", "firmware/rp2040-sx1276-fw", "firmware/esp32s3-s1g-node", "crates/moq-subghz-publish"]
+
+[workspace.dependencies]
+s1g-node-core = { path = "crates/s1g-node-core", default-features = false }
+# One rind for the whole workspace (pure-Rust AEAD; no crates.io release, so pinned by rev).
+rind = { git = "https://github.com/kixel-ai/rind", rev = "d2dc35bd796aaadc42df56aee0f1526cdee94b66" }
 
 [workspace.package]
 edition = "2021"
 license = "MIT OR Apache-2.0"
 rust-version = "1.90"
 repository = "https://github.com/steelhead99x/moq-subghz"
+publish = false
 
 [profile.release]
 opt-level = 3

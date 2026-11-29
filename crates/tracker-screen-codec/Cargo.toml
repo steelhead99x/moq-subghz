@@ -1,0 +1,16 @@
+[package]
+name = "tracker-screen-codec"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "no_std frame layout (SSD1306-style pages) and RLE/delta decoder shared by the host tools and the tracker firmware skeleton"
+
+[dependencies]
+# 8x8 bitmap glyphs for the status pages (MIT, no_std).
+font8x8 = { version = "0.3", default-features = false }
+
+[features]
+default = ["alloc"]
+# The encoder needs a Vec. The decoder never allocates.
+alloc = []

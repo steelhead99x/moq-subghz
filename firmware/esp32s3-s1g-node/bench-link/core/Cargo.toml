@@ -1,0 +1,24 @@
+[package]
+name = "s1g-link-bench"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "802.11ah sub-GHz Wi-Fi link throughput benchmark: packet format, ladder, statistics, console lines, PHY rate model and the sink/source engines. no_std plus alloc, host tested"
+
+[dependencies]
+moq-fec = { path = "../../../../crates/moq-fec" }
+s1g-node-core = { path = "../../../../crates/s1g-node-core", optional = true }
+
+[features]
+# Per-packet ChaCha20-Poly1305 sealing through s1g-node-core (rind). The firmware apps and the host tests turn it on;
+# the host collector (tools/e2e-bench) does not need it.
+seal = ["dep:s1g-node-core"]
+
+[dev-dependencies]
+wsbench = { path = "../../../../crates/wsbench" }
+s1g-node-core = { path = "../../../../crates/s1g-node-core" }
+
+[[test]]
+name = "loopback"
+required-features = ["seal"]
