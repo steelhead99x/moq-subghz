@@ -107,23 +107,18 @@ tool's reference inputs and default `--repo-root` to the build machine's path, s
 
 ## 4. Flash the USB stick
 
-The stick needs this repo's firmware. A prebuilt image is at `firmware/rp2040-sx1276-fw-0.5.1.uf2`. The runs in `results/video/` used an
-earlier image of the same name, `rp2040-sx1276-fw-v5.uf2` (0.5.0, old sha256 `fe86cc05057067ea03bfdcb8122c9bb2a571da88991229148afe5fec145cb317`), which answers `I` with `sx_version=0x00` until the first `L` or
-`F` command; 0.5.1 fixes that and is otherwise the same. That measured image is no longer in the repo: the file `firmware/rp2040-sx1276-fw-v5.uf2` was rebuilt from the current source (band and power checks added, reports 0.5.1) and is NOT the image behind those runs.
+Use the receive-only `rp2040-sx1276-fw-rx.uf2` from the current release packaging or build it
+from source below. The previously published 0.5.1 and v5 images are historical transmit-capable builds.
 
 1. **Back up the stick first.** Hold its BOOT button while plugging it in. Then, with
    [picotool](https://github.com/raspberrypi/picotool):
    ```sh
-   picotool info -a                              # check that it's the stick
+   picotool info -a
    picotool save -a rp2040-backup.bin
    ```
-2. Flash it: `picotool load -x firmware/rp2040-sx1276-fw-0.5.1.uf2`, or drag the `.uf2` onto the
-   `RPI-RP2` drive that appears. Which image: `rp2040-sx1276-fw-0.5.1.uf2` is the 0.5.1 source as released
-   and has NO band or power checks in the firmware (the host tools still check). `rp2040-sx1276-fw-v5.uf2`
-   is rebuilt from the current source and includes those checks, but it has not been flashed or run yet.
-3. Check it: open the serial port (macOS `/dev/cu.usbmodem*`, Linux `/dev/ttyACM0`), type `I`
-   and press Enter. It should answer `I rp2040-sx1276-fw 0.5.1 sx_version=0x12 ...`. If it shows
-   `sx_version=0x00`, send `X` (re-initialise the radio); on 0.5.0 send an `L` command first.
+2. Flash the receive image with `picotool load -x rp2040-sx1276-fw-rx.uf2` or copy it to the
+   `RPI-RP2` drive.
+3. On the serial port, enter `I` and check for `sx_version=0x12` and `tx=disabled`.
 
 To build the firmware yourself instead:
 
@@ -131,12 +126,14 @@ To build the firmware yourself instead:
 cd firmware/rp2040-sx1276-fw
 rustup target add thumbv6m-none-eabi
 cargo build --release
-cargo run --release --manifest-path ../../Cargo.toml -p moq-subghz-bench -- elf2uf2 target/thumbv6m-none-eabi/release/rp2040-sx1276-fw rp2040-sx1276-fw.uf2
+cargo run --release --manifest-path ../../Cargo.toml -p moq-subghz-bench -- elf2uf2 target/thumbv6m-none-eabi/release/rp2040-sx1276-fw rp2040-sx1276-fw-rx.uf2
 ```
 
 ## 5. First picture
 
-Screw on both antennas. Start the receiver on the laptop first, because it waits for frames:
+Use a cabled link with suitable attenuation and termination, or conduct the test inside an RF-shielded
+enclosure. If the RP2040 is the transmitter, build it separately with `--features conducted-tx`
+and check that its serial banner says `tx=conducted`. Start the receiver on the laptop first:
 
 ```sh
 ./target/release/moq-subghz-recv --port /dev/cu.usbmodemXXXX --secs 120 --out runs/first --play --decode
@@ -145,7 +142,7 @@ Screw on both antennas. Start the receiver on the laptop first, because it waits
 Then start the sender on the board:
 
 ```sh
-cd ~/moq-subghz && ./moq-subghz-send --fec-k 8 --secs 110 --i-have-an-antenna --transmit
+cd ~/moq-subghz && ./moq-subghz-send --fec-k 8 --secs 110 --i-have-an-antenna --transmit --conducted
 ```
 
 A window called **SX1276 FSK live video (moq-subghz)** opens with the test pattern, a running clock
@@ -207,13 +204,13 @@ during it:
 ```sh
 export PORT=/dev/cu.usbmodemXXXX PI=pi
 B=target/release/moq-subghz-bench
-$B run --i-have-an-antenna --transmit myrun 300000:100000:6 330 --fec-k 8     # board to laptop
-$B rev --i-have-an-antenna --transmit myrun 300000:100000:12 330 --fec-k 8    # laptop to board
-$B bench --i-have-an-antenna --transmit                                       # the full 8-run set from the README
+$B run --i-have-an-antenna --transmit --conducted myrun 300000:100000:6 330 --fec-k 8     # board to laptop
+$B rev --i-have-an-antenna --transmit --conducted myrun 300000:100000:12 330 --fec-k 8    # laptop to board
+$B bench --i-have-an-antenna --transmit --conducted                                       # the full 8-run set from the README
 cargo run --release -p moq-subghz-report -- runs/*/        # results table
 ```
 
-These commands transmit, so they need `--i-have-an-antenna --transmit` from you, like the senders
+These commands transmit, so they need `--i-have-an-antenna --transmit --conducted` from you, like the senders
 themselves; the bench never adds them. More detail is in [moq-subghz-bench/README.md](moq-subghz-bench/README.md). The meaning of each column is in
 [results/video/README.md](results/video/README.md).
 
@@ -254,7 +251,7 @@ themselves; the bench never adds them. More detail is in [moq-subghz-bench/READM
 | lots of freezes | check both antennas are on and try another spot, use `--fec-k 8`, or lower `--bitrate`. Loss also varies a lot from run to run. |
 | `objects_dropped` or `objects_dropped_queue_full` grows on the sender | the video bitrate is too high for the radio rate (see section 6) |
 | `open /dev/spidev0.0` fails on the board | SPI isn't enabled, or you haven't logged in again after `usermod` |
-| `refusing to transmit` | add `--i-have-an-antenna --transmit`, after attaching one |
+| `refusing to transmit` | add `--i-have-an-antenna --transmit --conducted`, after attaching one |
 
 ## 9. Radio rules
 
@@ -267,9 +264,8 @@ themselves; the bench never adds them. More detail is in [moq-subghz-bench/READM
 * **Even in the US, this setup may not comply.** It's one fixed channel, transmitting up to ~80%
   of the time. FCC Part 15.247 allows that only if the signal is at least 500 kHz wide at the
   -6 dB points, and we haven't measured this one. We ran short indoor bench tests at 3 mW.
-* **Transmitting needs `--i-have-an-antenna` and `--transmit`.** The licence gate runs before a real
+* **Raw transmitting needs `--i-have-an-antenna`, `--transmit` and `--conducted`.** The licence gate runs before a real
   radio is opened ([docs/LICENSING.md](docs/LICENSING.md)).
-* **The checks are in the host tools, not the stick.** The firmware's own serial commands
-  accept up to +17 dBm on any frequency. Don't type them into a raw terminal session.
+* **Current RP2040 builds are receive-only by default.** Historical firmware can still transmit from its serial console.
 * You are the operator, and the emissions are your responsibility.
 * Other bands (2.4 GHz, 5.8 GHz, amateur bands) have their own rules and no code here: see [docs/REGULATORY.md](docs/REGULATORY.md).

@@ -1,0 +1,11 @@
+[package]
+name = "cam-seal"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "End-to-end rind sealing for camera media: per-camera keys, epoch salts, replay guard, MXS1 envelope. no_std + alloc"
+
+[dependencies]
+s1g-node-core = { workspace = true, features = ["rind"] }
+rind = { workspace = true }

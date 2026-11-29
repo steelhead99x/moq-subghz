@@ -1,0 +1,183 @@
+# Board B example (SX1262 only, no HaLow). NOT a build config until you copy it to an untracked
+# local file and replace every REPLACE_ME. The three transmit gates below stay false in this file.
+# Set them only in that private copy, and only with the antenna on.
+# Build (from firmware-esp32s3-s1g-node):
+#   ./build.sh relay915 --radio915-tx --tag board-b --config local/node.board-b.toml
+# First prove the chip and the UART with pins_confirmed true and transmit false. The on-air image
+# is a rebuild of the same command with transmit, antenna_confirmed and pins_confirmed all true.
+
+# Copy to firmware-esp32s3-s1g-node/local/node.local.toml (untracked) and edit. Every value below is a FAKE
+# placeholder: the real network name, key, addresses and sealing key are the owner's and are never
+# committed. The firmware build refuses a config that still says REPLACE_ME.
+# Country code is fixed to US in the SDK shim; STA mode only; no TX power setting exists.
+
+[network]
+network_name = "REPLACE_ME_NETWORK"        # the 802.11ah AP's name (the AP is the owner's)
+network_key  = "REPLACE_ME_NETWORK_KEY"    # SAE passphrase; ignored for OWE and OPEN
+security     = "SAE"                       # SAE | OWE | OPEN
+use_dhcp     = false                       # false: static addresses below
+ip           = "192.0.2.10"                # this node (build.sh --ip overrides it, one image per node)
+netmask      = "255.255.255.0"
+gateway      = "192.0.2.1"
+
+[addresses]                                # RFC 5737 documentation range as placeholders
+relay_ip      = "192.0.2.20"
+relay_port    = 5700                       # UDP port the relay listens on
+publisher_ip  = "192.0.2.10"               # best-effort source-IP filter for the relay ("" = any); IPs are spoofable, this is not authentication
+subscribers   = ["192.0.2.30:5701"]        # the relay fans out to these (max 8)
+listen_port   = 5701                       # the subscriber's own UDP port
+
+[sealing]
+enabled = true                             # false: objects travel in the clear
+seal_key_hex = "REPLACE_ME_64_HEX_CHARS"   # publisher -> subscriber, end to end; the relay image never gets it
+
+[camera]
+frame_size   = "QVGA"                      # QQVGA | QVGA | CIF | VGA
+jpeg_quality = 12                          # 0..63, lower = better quality, bigger frames
+fps          = 2
+fec_k        = 8                           # XOR parity: 1 parity frame per K data frames, 0 = off
+gop          = 5                           # objects per group
+burst        = 8                           # frames sent per 1 ms yield (soft pacing)
+report_s     = 5                           # seconds between WS-RELAY / WS-LINK lines
+
+# Optional: the 2.4 GHz ESP-WIFI-MESH backbone (docs/backbone-mesh.md). Only read by images built
+# with the `mesh` feature (build.sh --mesh). Channel 1..11 only (US); country code US is fixed.
+# Exactly one node in the lab sets role = "root"; the root joins the router (an ordinary 2.4 GHz
+# AP) that the collector host is also on. Keep this file untracked: it holds both passphrases.
+[mesh]
+enabled         = true                     # false: image has the mesh compiled in but never starts it.
+                                           # First run: true on the relays only, false on subscriber and camera.
+role            = "node"                   # root | node
+node_id         = 2                        # 1..65519, unique per node
+mesh_id_hex     = "000000000000"           # 12 hex characters, same on every node (choose your own)
+channel         = 1                        # must match the router's channel (root joins it)
+max_layer       = 4                        # 1..6
+uplink_name     = "REPLACE_ME_ROUTER"      # the 2.4 GHz AP the root joins
+uplink_key      = "REPLACE_ME_ROUTER_KEY"  # 8..63 characters, empty for an open AP
+mesh_key        = "REPLACE_ME_MESH_KEY"    # mesh AP WPA2-PSK passphrase, 8..63 characters
+collector       = "192.0.2.50:5800"        # host running backbone-collector
+nist_sync       = true                     # the ROOT syncs to NIST time servers over the AP (only the root ever does)
+ntp_server      = "192.0.2.50:12300"       # fallback: lab SNTP-lite server (backbone-collector --sntp), "" = none
+
+# Optional: the 915 MHz FSK bridge of the relay (docs/s1g-915-bridge.md). Only read by relay images built
+# with `build.sh relay --radio915`. US ISM 902.5..927.5 MHz only. RECEIVE ONLY unless ALL of transmit,
+# antenna_confirmed and pins_confirmed are true AND the image was also built with the `radio915-tx` feature.
+# Defaults match the moq-subghz FSK profile (300 kbit/s, Fdev 100 kHz, sync 2D D4, CRC, whitening).
+[radio915]
+# Board B. No HaLow, no camera conversion. The image is relay915, built with --radio915-tx.
+# Leave the three gates false in git. In the private copy: pins_confirmed true to prove the chip
+# (transmit still false: frames are counted as css_tx_gated). Rebuild with all three true to go on the air.
+enabled            = true
+transmit           = false                 # licence gate 1: set true only in the private on-air copy
+antenna_confirmed  = false                 # licence gate 2: set true only with the antenna on
+pins_confirmed     = false                 # set true in the private copy once the SX1262 wiring is the add-on
+mode               = "css"
+stream             = false
+uart_link          = true
+uart_tx            = 43                    # D6. Cable: this pin to board A GPIO44 (D7)
+uart_rx            = 44                    # D7. Cable: this pin to board A GPIO43 (D6)
+uart_baud          = 115200
+chip               = "sx1262"
+frequency_hz       = 915_000_000
+bitrate_bps        = 300_000
+fdev_hz            = 100_000
+preamble_bytes     = 6
+tx_power_dbm       = 2                     # 2..=5
+max_duty_permille  = 100                   # airtime cap over a 10 s window (100 = 10 %)
+# SX1262 add-on. Not the SX1276 header defaults (cs 6, reset 43, dio0 44): those collide with the UART pads.
+cs                 = 41
+reset              = 42
+busy               = 40
+dio1               = 39
+rxen               = 38
+txen               = -1
+dio0               = 6                     # unused on the SX1262; kept off GPIO43/44
+# Chirp spread spectrum (CSS) mode and the live test-bars stream (docs/s1g-915-css-stream.md). All off here.
+# The three gate keys above (transmit, antenna_confirmed, pins_confirmed) are PER BOARD and PRIVATE: set them only
+# in your own untracked local file, one file per board, never in a committed file. Images built from this
+# example refuse to transmit and say why on the console.
+# mode               = "fsk"               # "css" selects chirp spread spectrum for this image (relay and relay915)
+# css_sf             = 7                   # spreading factor 7..12 (both ends must match)
+# css_bw_hz          = 500000              # 125000 | 250000 | 500000. Transmit needs 500000 (the gate refuses less)
+# css_cr             = 5                   # coding rate 4/5 .. 4/8
+# css_preamble       = 8                   # symbols
+# stream             = false               # relay only: send the live test-bars stream (needs mode = "css" and a key below)
+# stream_fps         = 2                   # 1..4; 2 fits a 10 percent airtime cap, see the budget in the doc
+# stream_gop         = 8                   # keyframe every N pictures (join and loss recovery time = N / fps)
+# stream_fec_k       = 0                   # XOR parity frame per K data frames; 0 = none (pictures are one frame each)
+# Radio chip and pins (docs/s1g-915-css-stream.md, docs/RESEARCH-915-RADIO.md). Nothing is touched until pins_confirmed.
+# chip               = "sx1262"            # "sx1262" (chirp mode only; default when mode = "css") | "sx1276" (FSK or chirp)
+# SX1262 defaults = the XIAO ESP32S3 SX1262 add-on over the board-to-board connector (CS 41, RESET 42, BUSY 40, DIO1 39, RXEN 38),
+# confirmed from the vendor schematic and the community board definition; every key below overrides one pin (the old set is the default):
+# cs                 = 41                  # (sx1276 default 6)
+# reset              = 42                  # -1 = not wired (sx1276 default 43)
+# busy               = 40                  # SX1262 only, required
+# dio1               = 39                  # SX1262 only, -1 = not wired (the interrupt flags are then polled over SPI)
+# rxen               = 38                  # SX1262 only, -1 = none
+# txen               = -1                  # SX1262 only, -1 = none (DIO2 drives the TX switch)
+# dio2_rf_switch     = true                # SX1262 only: DIO2 controls the antenna TX switch
+# tcxo_mv            = 1800                # SX1262 only: TCXO supply on DIO3 in mV, 0 = a plain crystal (1600 1700 1800 2200 2400 2700 3000 3300)
+# probe_scan         = false               # SX1262, 915 MHz only images: after a failed verify scan the free B2B GPIOs (read-only) and print SX1262-SCAN lines
+# stream_seal_key_hex = "REPLACE_ME_64_HEX" # its OWN key, different from [sealing]; the relay915 receivers never get it
+# stream_source      = "bars"              # relay only: "bars" (test bars made on the relay, needs stream_seal_key_hex),
+#                                          # "camera" (relay 1 converts the live camera itself: opens the camera's objects with
+#                                          # [sealing] seal_key_hex, seals the 128x64 pictures with stream_seal_key_hex; the image
+#                                          # then holds BOTH keys, see docs/E2E-CHAIN-RUNBOOK.md section 1) or
+#                                          # "ingest" (live camera frames sealed by the host bridge cam915, docs/E2E-CHAIN-RUNBOOK.md)
+# camera_fps_milli   = 500                 # "camera": pictures per 1000 s on 915 MHz (500 = one every 2 s; css max 2000, gfsk max 4000)
+# camera_gop         = 4                   # "camera": keyframe every N pictures (default 4 in css, 10 in gfsk)
+# camera_track       = 1                   # "camera": MoQ track id of the camera on the air (the tracker's own sender is track 2)
+# camera_framing     = "fec"               # "camera": "fec" (MoQ groups + Reed-Solomon) or "wire5" (chirp mode only)
+# camera_fec_k       = 0                   # "camera", wire5 only: one XOR parity frame per N data frames
+# camera_block_objects = 1                 # "camera", gfsk only: pictures per Reed-Solomon block
+# camera_fit         = "letterbox"         # "camera": "letterbox" or "stretch"
+# camera_dither      = "bayer8"            # "camera": "bayer8", "bayer4", "threshold" or "fs"
+# ingest_port        = 5810                # "ingest": UDP port relay 1 listens on for the host's envelopes
+# ingest_from        = "REPLACE_ME_HOST_IP" # "ingest": the only address accepted (the host running cam915)
+# ingest_key_hex     = "REPLACE_ME_64_HEX"  # "ingest": its OWN key (only lets the host make relay 1 send; it cannot open pictures)
+
+# Optional: link tuning for bring-up experiments (every key optional; absent = earlier behaviour).
+# [s1g]
+# ap_op_class            = 1          # AP: S1G operating class (must be a row of the US channel list)
+# ap_channel             = 43         # AP: S1G channel number (class 1 / 43 = 1 MHz at 923.5 MHz, the measured working default)
+# ap_pri_bw_mhz          = 1          # AP: 0 = SDK chooses, 1 or 2
+# ap_pri_1mhz_chan_idx   = -1         # AP: primary 1 MHz channel index from the low edge; -1 = auto (the station's scan_channel)
+#                                     # wider channels on the same spot: class 2 / 42 (2 MHz), class 3 / 40 (4 MHz), both contain ch 43
+# tx_pool_blocks         = 20         # SDK transmit queue blocks (CONFIG_MMPKTMEM_TX_POOL_N_BLOCKS), 8..64, set by the build driver
+# rx_pool_blocks         = 23         # SDK receive queue blocks (CONFIG_MMPKTMEM_RX_POOL_N_BLOCKS), 8..64
+# ap_beacon_interval_tus = 0          # AP: 0 = SDK default
+# scan_dwell_ms          = 250        # station: per-channel scan dwell, 0 = SDK default, else 15..1000
+# scan_channel           = 43         # station: only this S1G channel (the AP's); 0 = whole US list
+# scan_op_class          = 1          # station: operating class of scan_channel; 0 = any
+# scan_retry_s           = 0          # station: 0 = off; 10..3600 = restart the join (new scan) forever after this many s, backoff x2 up to x8
+# new_boot               = true       # station, newer SDK only: false = no explicit mmwlan_boot (sta_enable boots the radio)
+# scan_cfg_before_boot   = false      # station: true = mmwlan_set_scan_config before mmwlan_boot
+# sta_flow               = "ours"     # "example" = the SDK sta_connect example's call order (reference image; parks, no IP stack)
+# join_timeout_s         = 300        # station: seconds without a link before the abort/reboot (when scan_retry_s = 0), 30..7200
+# restart_gap_ms         = 0          # station: pause between disable and enable of a scan_retry_s restart (older release: try 3000)
+# sae_group             = 0          # station: 0 = SDK default SAE group list, else only this group (19 = P-256)
+# pmf                    = "required" # both roles: "required" or "disabled"
+# fw_stats               = false      # both roles: print the radio firmware counters every 30 s (reset after each read)
+# sta_power_save         = false      # station: false = power save off (the host never needs the radio-to-host BUSY line); true = SDK default
+
+# Optional: the link throughput benchmark (bench-sink / bench-source, docs/S1G-LINK-BENCH.md). Every key optional.
+# [bench]
+# ladder        = "short"        # "short" (256 and 1400 B x 50, 250, 1000, 4000 kbit/s) or "full" (build.sh --full)
+# rates_kbps    = [50, 250, 1000, 4000]
+# sizes         = [256, 1400]    # UDP payload bytes, 40..1472
+# modes         = ["plain", "sealed"]
+# step_s        = 10             # seconds per step
+# max_pps       = 4000           # steps needing more packets per second are skipped (0 = no cap)
+# start_delay_s = 20
+# loops         = 1
+# bench_port    = 5710           # UDP port of the sink on relay_ip
+# sgi = "default"  ampdu = "default"  subbands = "default"   # "default" | "on" | "off"
+# mcs10 = "default"                # "default" | "disabled" | "auto" | "forced" (newer SDK release only)
+# ladder = "wide"                  # ceiling ladder: 1400 and 512 B x 500, 1000, 2000, 5000, 8000, 12000, 20000 kbit/s
+# modes = ["plain", "sealed", "fec"] # "fec": MoQ objects with moq-fec erasure coding, goodput after repair and residual loss
+# fec_repair_permille = 250        # repair symbols per 1000 source symbols (0..2000)
+# fec_object_bytes    = 1000       # object size (16..4000)
+# fec_group_objects   = 6          # objects per group = per coded block (group x (object + 5) <= 15488)
+# fixed_mcs    = -1                # source only, diagnostic: -1 = rate control, 0..9 = fixed MCS (SDK test call)
+# fixed_bw_mhz = 0                 # 0 = rate control, 1, 2 or 4 (never wider than the AP's channel; the build refuses)
+# fixed_gi     = "auto"            # "auto" | "short" | "long"

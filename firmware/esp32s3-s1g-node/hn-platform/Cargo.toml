@@ -1,0 +1,42 @@
+[package]
+name = "hn-platform"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The only unsafe code of the Rust 802.11ah apps: ESP-IDF, lwIP, esp32-camera and the C link shim behind safe types"
+
+[dependencies]
+hn-config = { path = "../hn-config" }
+# Host bus layer logic of the 802.11ah module (no_std, host-tested); the ESP-IDF backend is src/s1gbus.rs.
+hn-s1gbus = { path = "../hn-s1gbus" }
+hn-sdk-bindgen = { path = "../hn-sdk-bindgen", optional = true }
+hn-mesh = { path = "../mesh-backbone/hn-mesh", optional = true }
+hn-mesh-sys = { path = "../mesh-backbone/hn-mesh-sys", optional = true }
+hn-core = { path = "../hn-core", optional = true }
+# The SX1276 driver of firmware-esp32s3-css-backup (unmodified copy of the moq-subghz driver), used in place.
+sx1276 = { path = "../../../vendor/sx1276", optional = true }
+# The SX1262 driver (chirp mode), in this workspace.
+sx1262 = { path = "../sx1262", optional = true }
+embedded-hal = { version = "1.0", optional = true }
+
+[features]
+# Do the 802.11ah bring-up in Rust over bindgen output instead of the C shim (needs HN_LINK_IMPL=rust
+# on the ESP-IDF side, which build.sh sets for `--link rust`).
+sdk-bindgen = ["dep:hn-sdk-bindgen"]
+# 2.4 GHz ESP-WIFI-MESH backbone (needs HN_MESH=1 on the ESP-IDF side, which build.sh --mesh sets).
+mesh = ["dep:hn-mesh"]
+# Types and constants of ESP-WIFI-MESH from bindgen over the ESP-IDF headers (no functions); needs libclang
+# and the env that build.sh sets for --mesh-bindgen. Implies `mesh`.
+mesh-bindgen = ["mesh", "dep:hn-mesh-sys"]
+# 802.11ah AP role in Rust over bindgen (needs the SDK release with the AP API; build.sh relay --ap).
+s1g-ap = ["sdk-bindgen", "hn-sdk-bindgen/ap"]
+# EXPERIMENT: station role built against the newer SDK release too (build.sh <app> --new-sdk), build-only.
+s1g-newsdk = ["sdk-bindgen", "hn-sdk-bindgen/new-sdk"]
+# 915 MHz SX1276 FSK bridge: SPI, GPIO and the shared-bus lock in Rust (src/r915bus.rs), no C.
+radio915 = ["dep:sx1276", "dep:sx1262", "dep:embedded-hal", "dep:hn-core"]
+# Compile the transmit path. Without it the image contains no code that keys the transmitter.
+radio915-tx = ["radio915", "sx1262/tx"]
+# 915 MHz only node: no 802.11ah stack, so this crate creates SPI2_HOST itself and does not wrap the
+# 802.11ah chip-select functions (they do not exist in that image).
+radio915-solo = ["radio915"]

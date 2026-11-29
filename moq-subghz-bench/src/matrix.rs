@@ -454,6 +454,7 @@ mod tests {
             frames: "f".into(),
             antenna: true,
             transmit: true,
+            conducted: true,
             lic: Default::default(),
         };
         let mut f = Fake::default();
@@ -489,6 +490,7 @@ mod tests {
             frames: "f".into(),
             antenna: false,
             transmit: false,
+            conducted: false,
             lic: Default::default(),
         };
         let mut f = Fake::default();
@@ -529,6 +531,7 @@ mod tests {
             frames: "f".into(),
             antenna: false,
             transmit: false,
+            conducted: false,
             lic: Default::default(),
         };
         let mut f = Fake::default();

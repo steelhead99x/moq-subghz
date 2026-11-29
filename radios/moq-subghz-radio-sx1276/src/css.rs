@@ -2,7 +2,7 @@
 //! `transmit`; the profile, planning and pacing stay in `moq-subghz-css2015`.
 
 use anyhow::{bail, Result};
-use moq_subghz_licence::TxPermit;
+use moq_subghz_licence::{Tuning, TxPermit};
 use moq_subghz_link::{
     check_packet, Link, LinkCaps, LinkError, LinkKind, Provenance, RxMeta, TxReport,
 };
@@ -19,7 +19,7 @@ pub struct Sx1276CssTx {
 impl Sx1276CssTx {
     /// Open the HAT, configure CSS mode at `freq_hz` and set PA_BOOST to `power` dBm. Check
     /// the modem with [`Self::modem_config`] before sending.
-    /// `permit` is the gate's answer for this run; `freq_hz` must lie inside the span it checked.
+    /// `permit` is the gate's answer for this run; `freq_hz` must have a nominal signal span inside the checked frequencies.
     pub fn open(
         permit: &TxPermit,
         spi_hz: u32,
@@ -27,7 +27,11 @@ impl Sx1276CssTx {
         cfg: &CssConfig,
         power: i8,
     ) -> Result<Self> {
-        crate::require_covered(|hz| permit.covers_hz(hz), freq_hz)?;
+        crate::require_tx(
+            permit,
+            Tuning::occupied(u64::from(freq_hz), u64::from(cfg.bandwidth.hz())),
+            power,
+        )?;
         let mut r = open_hat_raw(spi_hz)?;
         r.init(freq_hz, cfg).map_err(sx_err)?;
         r.set_tx_power(PaOutput::PaBoost, power).map_err(sx_err)?;

@@ -1,0 +1,4 @@
+# AP-role relay (build.sh relay --ap): S1G_SDK_ROOT is the module vendor SDK release that has the AP API.
+dependencies:
+  mmregdb:
+    path: $S1G_SDK_ROOT/framework/src/mmregdb

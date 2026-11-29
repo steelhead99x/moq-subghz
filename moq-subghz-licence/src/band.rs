@@ -52,6 +52,11 @@ impl Tuning {
         Self::occupied(hz, 0)
     }
 
+    /// Nominal FSK span, using the bit rate plus twice the deviation.
+    pub fn nominal_fsk(centre_hz: u64, bitrate: u32, deviation: u32) -> Self {
+        Self::occupied(centre_hz, u64::from(bitrate) + 2 * u64::from(deviation))
+    }
+
     /// A signal centred on `centre_hz` that is `width_hz` wide in total.
     pub fn occupied(centre_hz: u64, width_hz: u64) -> Self {
         let half = width_hz.div_ceil(2);

@@ -8,6 +8,10 @@ description = "USB-serial SX1276 link-test firmware for the RP2040-based device"
 
 [workspace]
 
+[features]
+# Enable RF transmit only for a cabled and terminated or RF-shielded bench.
+conducted-tx = []
+
 [dependencies]
 sx1276 = { path = "../../vendor/sx1276" }
 rp2040-hal = { version = "0.12", features = ["rt", "critical-section-impl", "rom-func-cache"] }

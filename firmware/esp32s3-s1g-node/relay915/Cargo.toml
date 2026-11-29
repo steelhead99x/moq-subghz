@@ -1,0 +1,21 @@
+[package]
+name = "hn-relay915"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "915 MHz only relay: no 802.11ah stack. Receive first; transmit only behind the config gates"
+
+[lib]
+name = "hn_relay915"
+crate-type = ["staticlib"]
+
+[dependencies]
+hn-config = { path = "../hn-config" }
+hn-core = { path = "../hn-core" }
+hn-platform = { path = "../hn-platform", features = ["radio915-solo"] }
+s1g-node-core = { path = "../../../crates/camera/s1g-node-core", features = ["runtime-getrandom"] }
+
+[features]
+radio915 = []
+radio915-tx = ["hn-platform/radio915-tx"]

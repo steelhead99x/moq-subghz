@@ -1,0 +1,7 @@
+link,res,esp_q,fps_off,fps_on,fps_delta_pct,latency_off_ms,latency_on_ms,latency_delta_ms,wire_off,wire_on
+wifi,VGA,12,22.222,22.222,0.00,83.82,84.81,0.99,14411,14464
+halow-1mhz-mcs2,VGA,12,3.004,2.922,-2.72,373.06,374.12,1.07,17172,17193
+halow-1mhz-mcs2-packed,VGA,12,5.251,5.222,-0.56,238.20,239.27,1.07,17310,17331
+halow-2mhz-mcs7-packed,VGA,12,21.778,21.778,0.00,91.84,92.75,0.91,17310,17331
+subghz-gfsk-300k,QQVGA,10,0.816,0.758,-7.10,133.38,141.96,8.58,3824,4040
+subghz-lora-sf7-500k,QQVGA,10,0.067,0.063,-5.56,1510.57,1598.91,88.33,3824,4040

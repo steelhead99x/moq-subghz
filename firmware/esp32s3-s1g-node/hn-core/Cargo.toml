@@ -1,0 +1,23 @@
+[package]
+name = "hn-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Pure (no I/O) logic of the 802.11ah node apps: report lines, publisher and subscriber accounting, pass-through relay with group cache. no_std plus alloc, host-testable"
+
+[dependencies]
+s1g-node-core = { path = "../../../crates/camera/s1g-node-core" }
+# 128x64 1-bit access units (the tracker screen stream) for the 915 MHz chirp spread spectrum (CSS) test-bars source.
+tracker-screen-codec = { path = "../support/tracker-screen-codec" }
+# Reed-Solomon erasure coding of MoQ groups (frequency shift keying path); shared with the 802.11ah path.
+moq-fec = { path = "../support/moq-fec" }
+# Baseline and progressive JPEG decoder, no_std plus alloc (MIT OR Apache-2.0 OR Zlib): relay 1 decodes the camera's JPEG
+# objects on board (stream_source = "camera", module cam915). Same decoder in the host bridge, so both make the same bytes.
+zune-jpeg = { version = "=0.4.21", default-features = false }
+
+[dev-dependencies]
+wsbench = { path = "../support/wsbench" }
+# Retired instruction counter of tests/cam915_profile.rs (perf_event_open).
+libc = "0.2"
+moq-subghz-wire = { path = "../../../moq-subghz-wire" }

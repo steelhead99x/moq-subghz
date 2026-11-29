@@ -1,0 +1,11 @@
+# Real node configuration, credentials, keys and addresses: never committed.
+local/*
+!local/node.example.toml
+!local/node.board-a.example.toml
+!local/node.board-b.example.toml
+target/
+build/
+dependencies.lock
+managed_components/
+sdkconfig
+sdkconfig.old

@@ -48,6 +48,9 @@ pub struct Env {
     /// Required to transmit (the licence gate): allow the sender to transmit. Forwarded only when given
     #[arg(long)]
     pub transmit: bool,
+    /// Required to transmit on a cabled, terminated or RF-shielded test setup.
+    #[arg(long)]
+    pub conducted: bool,
     /// Print the commands and stop (the only thing it runs is the sender's own --dry-run)
     #[arg(long)]
     pub dry_run: bool,
@@ -66,6 +69,7 @@ pub struct Cfg {
     pub frames: PathBuf,
     pub antenna: bool,
     pub transmit: bool,
+    pub conducted: bool,
     /// The licence mode of each end, passed to every program started
     pub lic: Lic,
 }
@@ -95,6 +99,7 @@ impl Env {
             },
             antenna: self.i_have_an_antenna,
             transmit: self.transmit,
+            conducted: self.conducted,
             lic: self.licence.resolve(),
         })
     }
@@ -123,8 +128,7 @@ impl Cfg {
         ssh_plan(&self.pi, script)
     }
 
-    /// A real run needs the user to have passed `--i-have-an-antenna` and `--transmit`, here or in
-    /// the sender arguments. `--dry-run` needs neither (it transmits nothing).
+    /// Require the transmit flags in this command or in the sender arguments for a real run.
     pub(crate) fn gate(&self, h: &dyn Host, args: &[String]) -> Result<()> {
         let given = |f: &str| args.iter().any(|a| a == f);
         ensure!(
@@ -134,6 +138,10 @@ impl Cfg {
         ensure!(
             self.transmit || given("--transmit") || h.dry(),
             "refusing to transmit without --transmit (and a licence or permit, see docs/LICENSING.md)"
+        );
+        ensure!(
+            self.conducted || given("--conducted") || h.dry(),
+            "refusing to transmit without --conducted and an RF-contained test setup"
         );
         Ok(())
     }
@@ -159,6 +167,9 @@ impl Cfg {
         }
         if self.transmit && !given("--transmit") {
             v.push("--transmit".to_string());
+        }
+        if self.conducted && !given("--conducted") {
+            v.push("--conducted".to_string());
         }
         v
     }
@@ -1207,6 +1218,7 @@ mod tests {
             frames: "frames".into(),
             antenna: true,
             transmit: true,
+            conducted: true,
             lic: Lic::default(),
         }
     }
@@ -1323,7 +1335,7 @@ mod tests {
         );
         assert_eq!(
             f.log[3],
-            format!("ssh -o BatchMode=yes -- pi 'cd ~/moq-subghz && ./moq-subghz-send --profile 300000:100000:6 --secs 330 --log /tmp/moq-bench.T/send.jsonl --i-have-an-antenna --transmit --no-licence --redact-licence --fec-k 8 > /tmp/moq-bench.T/send.out 2>&1; st=$?; tail -n 1 /tmp/moq-bench.T/send.out; rm -f /tmp/moq-bench.T/send.out; exit $st' > {r}/t.send")
+            format!("ssh -o BatchMode=yes -- pi 'cd ~/moq-subghz && ./moq-subghz-send --profile 300000:100000:6 --secs 330 --log /tmp/moq-bench.T/send.jsonl --i-have-an-antenna --transmit --conducted --no-licence --redact-licence --fec-k 8 > /tmp/moq-bench.T/send.out 2>&1; st=$?; tail -n 1 /tmp/moq-bench.T/send.out; rm -f /tmp/moq-bench.T/send.out; exit $st' > {r}/t.send")
         );
         assert_eq!(f.slept, [Duration::from_secs(3)]);
         assert_eq!(
@@ -1512,18 +1524,26 @@ mod tests {
         // Given among the sender arguments instead, it passes the gate (once, not doubled).
         let a = vec!["--transmit".to_string()];
         assert!(c.gate(&f, &a).is_ok());
-        assert_eq!(c.tx_flags(&a), ["--i-have-an-antenna"]);
+        assert_eq!(c.tx_flags(&a), ["--i-have-an-antenna", "--conducted"]);
     }
 
     #[test]
     fn transmit_flags_are_forwarded_only_when_the_user_gave_them() {
         let d = Scratch::new("flags");
         let mut c = cfg(&d.0);
-        assert_eq!(c.tx_flags(&[]), ["--i-have-an-antenna", "--transmit"]);
-        let both = vec!["--i-have-an-antenna".to_string(), "--transmit".into()];
+        assert_eq!(
+            c.tx_flags(&[]),
+            ["--i-have-an-antenna", "--transmit", "--conducted"]
+        );
+        let both = vec![
+            "--i-have-an-antenna".to_string(),
+            "--transmit".into(),
+            "--conducted".into(),
+        ];
         assert!(c.tx_flags(&both).is_empty());
         c.antenna = false;
         c.transmit = false;
+        c.conducted = false;
         assert!(c.tx_flags(&[]).is_empty());
         // A dry run with neither flag shows neither flag in any command.
         let mut h = crate::exec::Dry::new();
@@ -1876,8 +1896,9 @@ mod tests {
             "bin/moq-subghz-send --rp2040 {}/ttyTEST --profile 300000:100000:6 --secs 330 --log",
             d.0.display()
         )));
-        assert!(f.log[3]
-            .contains("--i-have-an-antenna --transmit --no-licence --redact-licence --fec-k 8 > "));
+        assert!(f.log[3].contains(
+            "--i-have-an-antenna --transmit --conducted --no-licence --redact-licence --fec-k 8 > "
+        ));
         let (scp, rm) = (
             f.log.iter().position(|l| l.starts_with("scp")).unwrap(),
             f.log
@@ -1969,7 +1990,7 @@ mod tests {
             .iter()
             .any(|l| l.contains("--sent-frames 105") && l.contains("--reference frames/f.jpg")));
         assert!(f.log.iter().any(|l| l.contains(
-            "--power 5 --passes 3 --tx-log /tmp/moq-bench.T/tx.csv --i-have-an-antenna --transmit --no-licence --redact-licence --dr dr3 >"
+            "--power 5 --passes 3 --tx-log /tmp/moq-bench.T/tx.csv --i-have-an-antenna --transmit --conducted --no-licence --redact-licence --dr dr3 >"
         )));
         assert_eq!(log_secs(14.0, 3, 1.0), 59);
     }

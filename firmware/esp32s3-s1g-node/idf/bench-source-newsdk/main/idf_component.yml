@@ -1,0 +1,4 @@
+# Station built against the newer SDK release (build.sh --new-sdk): S1G_SDK_ROOT is that release.
+dependencies:
+  mmregdb:
+    path: $S1G_SDK_ROOT/framework/src/mmregdb

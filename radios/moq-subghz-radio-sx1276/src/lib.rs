@@ -45,12 +45,57 @@ pub use file::FileSink;
 pub use fsk::{Sx1276FskRx, Sx1276FskTx};
 pub use rp2040::Rp2040Tx;
 
-/// The permit must cover the carrier being opened: the gate checked a span, and an `open` that
-/// tunes elsewhere would make the permit say something false.
-pub(crate) fn require_covered(covers: impl Fn(u64) -> bool, freq_hz: u32) -> anyhow::Result<()> {
+use moq_subghz_licence::{Tuning, TxPermit};
+
+/// Validate the transmitter's actual nominal span and power before any device is opened.
+fn require_tx(permit: &TxPermit, requested: Tuning, power: i8) -> anyhow::Result<()> {
+    require_covered(|hz| permit.covers_hz(hz), requested)?;
     anyhow::ensure!(
-        covers(u64::from(freq_hz)),
-        "refusing to open the radio at {freq_hz} Hz: the licence gate did not check that frequency"
+        (2..=5).contains(&power),
+        "transmit power must be 2 to 5 dBm"
     );
     Ok(())
+}
+
+fn require_covered(covers: impl Fn(u64) -> bool, requested: Tuning) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        requested.start_hz <= requested.end_hz && covers(requested.start_hz) && covers(requested.end_hz),
+        "refusing to open the radio: the licence permit does not cover the full nominal signal span"
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use moq_subghz_licence::{check_transmit, Flags, Mode, Profile};
+
+    #[test]
+    fn same_carrier_cannot_use_a_wider_signal_or_higher_power_than_allowed() {
+        let centre = 915_000_000;
+        let nominal = Tuning::occupied(centre, 125_000);
+        let flags = Flags {
+            transmit: true,
+            conducted: true,
+            ..Flags::default()
+        };
+        let permit = check_transmit(Mode::Unlicensed, nominal, Profile::ISM, &flags).unwrap();
+
+        assert!(require_tx(&permit, nominal, 5).is_ok());
+        assert!(require_tx(&permit, Tuning::occupied(centre, 500_000), 5).is_err());
+        assert!(require_tx(&permit, nominal, 17).is_err());
+
+        let wide = moq_subghz_wire::parse_fsk_profile("300000:100000:6").unwrap();
+        let error = Rp2040Tx::open(
+            &permit,
+            "/nonexistent/radio-port",
+            centre as u32,
+            &wide,
+            5,
+            1,
+        )
+        .err()
+        .unwrap();
+        assert!(error.to_string().contains("full nominal signal span"));
+    }
 }
