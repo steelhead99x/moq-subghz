@@ -18,3 +18,5 @@ The build wrapper uses the Espressif Rust toolchain, ESP-IDF and its tools, and 
 The import was checked on the host. The ESP-IDF board image was not rebuilt or flashed for this import. The local configuration and generated board images can contain secrets. Keep them out of Git and do not redistribute images made from a provisioned configuration.
 
 The node, relay, and SX1262 sources come from the maintainer's board workspace at `894f3f2f3ea2c892fd79d4c65f81a1aa22701ff0`, with local paths rewired to the shared embedded framing core and the host wire reference.
+
+The board source and shared framing core retain the board workspace’s [MIT notice](LICENSE-MIT) and are dual-licensed under MIT or [Apache 2.0](../../LICENSE-APACHE).
