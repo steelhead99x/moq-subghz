@@ -1,0 +1,11 @@
+[package]
+name = "cam-app"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Board-independent camera app: boot config, epoch bump, transport bring-up with Wi-Fi fallback, capture/publish loop. no_std + alloc; the board supplies a Platform"
+
+[dependencies]
+cam-seal = { path = "../cam-seal" }
+cam-link = { path = "../cam-link" }

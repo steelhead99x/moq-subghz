@@ -1,0 +1,12 @@
+# AP-role relay build (build.sh relay --ap). Needs the SDK release with the AP API.
+CONFIG_BUILD_SUPPLICANT_FROM_SOURCE=y
+CONFIG_LWIP_IPV6_AUTOCONFIG=y
+CONFIG_LWIP_IPV6_DHCP6=y
+CONFIG_LWIP_NETIF_LINK_CALLBACK=y
+CONFIG_LWIP_IRAM_OPTIMIZATION=y
+CONFIG_LWIP_TCP_MSS=1460
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=8760
+CONFIG_LWIP_TCP_WND_DEFAULT=14600
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=10
+# UNCONFIRMED: the release's generic file for the module family; the station images use the board file shipped with their own SDK clone.
+CONFIG_MM_BCF_FILE="bcf_mf16858.mbin"

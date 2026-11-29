@@ -1,0 +1,9 @@
+[package]
+name = "moq-fec"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "no_std (alloc) forward error correction for MoQ-like groups of objects: systematic Reed-Solomon (Cauchy) erasure code over GF(256), per-frame CRC-16, block framing, loss tolerant receiver. Shared by the 915 MHz FSK path and, later, the 802.11ah path."
+
+[dependencies]

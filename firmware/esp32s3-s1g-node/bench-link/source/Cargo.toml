@@ -1,0 +1,24 @@
+[package]
+name = "hn-bench-source"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "802.11ah link throughput benchmark: source app"
+
+[lib]
+name = "hn_bench_source"
+crate-type = ["staticlib"]
+
+[dependencies]
+hn-config = { path = "../../hn-config" }
+hn-platform = { path = "../../hn-platform" }
+hn-bench-fw = { path = "../fw" }
+hn-bench-config = { path = "../cfg" }
+s1g-link-bench = { path = "../core", features = ["seal"] }
+s1g-node-core = { path = "../../../../crates/s1g-node-core", features = ["runtime-getrandom"] }
+
+[features]
+sdk-bindgen = ["hn-platform/sdk-bindgen", "hn-bench-fw/sdk-bindgen"]
+s1g-newsdk = ["hn-platform/s1g-newsdk", "hn-bench-fw/s1g-newsdk"]
+s1g-ap = ["hn-platform/s1g-ap", "hn-bench-fw/s1g-ap"]

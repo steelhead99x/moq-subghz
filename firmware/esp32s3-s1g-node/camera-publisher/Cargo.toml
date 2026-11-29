@@ -1,0 +1,24 @@
+[package]
+name = "hn-camera-publisher"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Camera publisher app: MJPEG capture, seal, fragment, UDP send"
+
+[lib]
+name = "hn_camera_publisher"
+crate-type = ["staticlib"]
+
+[dependencies]
+hn-config = { path = "../hn-config" }
+hn-core = { path = "../hn-core" }
+hn-platform = { path = "../hn-platform" }
+s1g-node-core = { path = "../../../crates/s1g-node-core", features = ["runtime-getrandom"] }
+
+[features]
+sdk-bindgen = ["hn-platform/sdk-bindgen"]
+# 2.4 GHz ESP-WIFI-MESH backbone (build.sh --mesh)
+s1g-newsdk = ["hn-platform/s1g-newsdk"]
+mesh = ["hn-platform/mesh"]
+mesh-bindgen = ["hn-platform/mesh-bindgen"]

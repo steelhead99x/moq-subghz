@@ -1,0 +1,12 @@
+# Real credentials, keys and addresses live here, never committed.
+local/*
+!local/node.example.cmake
+# ESP-IDF / component manager side effects and build output
+build*/
+managed_components/
+dependencies.lock
+sdkconfig
+sdkconfig.old
+*.bin
+*.elf
+*.map

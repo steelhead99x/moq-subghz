@@ -1,0 +1,20 @@
+[package]
+name = "hn-bench-fw"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Firmware glue of the link benchmark: lwIP transports, ESP timer clock, console, SDK rate-control link info. xtensa only"
+
+[dependencies]
+hn-config = { path = "../../hn-config" }
+hn-core = { path = "../../hn-core" }
+hn-platform = { path = "../../hn-platform" }
+hn-bench-config = { path = "../cfg" }
+s1g-link-bench = { path = "../core", features = ["seal"] }
+s1g-node-core = { path = "../../../../crates/s1g-node-core" }
+
+[features]
+sdk-bindgen = ["hn-platform/sdk-bindgen"]
+s1g-newsdk = ["hn-platform/s1g-newsdk"]
+s1g-ap = ["hn-platform/s1g-ap"]

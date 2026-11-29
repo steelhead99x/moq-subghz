@@ -1,0 +1,13 @@
+[package]
+name = "cam-bench"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Camera transport benchmark: max sustained fps per resolution/JPEG-quality step, frame size, latency, loss, throughput, PSNR/SSIM vs a Wi-Fi reference frame, rind on vs off. Emulated links now; --live-* hooks for the boards"
+
+[dependencies]
+cam-seal = { path = "../../crates/cam-seal" }
+cam-link = { path = "../../crates/cam-link" }
+cam-gateway = { path = "../../crates/cam-gateway" }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }

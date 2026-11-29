@@ -1,0 +1,11 @@
+[package]
+name = "mesh-sim"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "In-process simulation of the mesh backbone paths (telemetry to the collector, relay replication, time exchange) over hn-mesh and backbone-collector. No sockets, no radio."
+
+[dependencies]
+hn-mesh = { path = "../hn-mesh" }
+backbone-collector = { path = "../backbone-collector" }

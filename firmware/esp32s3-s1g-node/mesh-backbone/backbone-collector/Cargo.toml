@@ -1,0 +1,17 @@
+[package]
+name = "backbone-collector"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Host side of the 2.4 GHz mesh backbone: UDP collector for HNM1 telemetry datagrams (WS-* lines for the bridge) and an optional SNTP-lite server"
+
+[lib]
+name = "backbone_collector"
+
+[[bin]]
+name = "backbone-collector"
+path = "src/main.rs"
+
+[dependencies]
+hn-mesh = { path = "../hn-mesh" }
