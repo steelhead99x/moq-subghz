@@ -7,10 +7,12 @@
 //! ```
 //! One UDP port per camera (wire frames carry no camera id). Each authenticated JPEG is written to
 //! `<out>/<name>.jpg` (atomic rename) for the desk's existing JPEG publisher, and a status line goes
-//! to stderr every 5 s. The epoch floor per camera is kept in `<out>/<name>.epoch`.
-use cam_gateway::{read_master, CamRx};
+//! to stderr every 5 s in derived-key mode. In that mode the epoch floor is kept in
+//! `<out>/<name>.epoch`. Use `--board-camera NAME@BIND --board-key-file PATH` for the
+//! ESP32-S3 publisher with a provisioned key and a random boot salt.
+use cam_gateway::{read_master, BoardReceiver, CamRx};
 use std::net::UdpSocket;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 fn main() {
@@ -25,6 +27,8 @@ fn run() -> Result<(), String> {
     let mut master_file = None;
     let mut out = None;
     let mut plaintext = false;
+    let mut board_camera = None;
+    let mut board_key_file = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -39,11 +43,35 @@ fn run() -> Result<(), String> {
             }
             "--out" => out = Some(PathBuf::from(args.next().ok_or("--out DIR")?)),
             "--plaintext" => plaintext = true,
+            "--board-camera" if board_camera.is_none() => {
+                board_camera = Some(args.next().ok_or("--board-camera NAME@BIND")?);
+            }
+            "--board-key-file" if board_key_file.is_none() => {
+                board_key_file = Some(PathBuf::from(args.next().ok_or("--board-key-file PATH")?));
+            }
+            "--help" | "-h" => {
+                println!("cam-gateway --out DIR --board-camera NAME@BIND --board-key-file PATH\n\
+                          cam-gateway --out DIR --cam NAME=MAC@BIND [--master-file PATH | --plaintext]");
+                return Ok(());
+            }
             _ => return Err(format!("unknown argument {a}")),
         }
     }
     let out = out.ok_or("--out DIR is required")?;
-    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    if let Some(board) = board_camera {
+        if !cams.is_empty() || master_file.is_some() || plaintext {
+            return Err(
+                "--board-camera is separate from --cam, --master-file and --plaintext".into(),
+            );
+        }
+        let (name, bind) = board.split_once('@').ok_or("--board-camera NAME@BIND")?;
+        validate_name(name)?;
+        let key_file = board_key_file.ok_or("--board-camera requires --board-key-file")?;
+        return run_board_camera(&out, name, bind, &key_file);
+    }
+    if board_key_file.is_some() {
+        return Err("--board-key-file requires --board-camera".into());
+    }
     let master = match (plaintext, master_file) {
         (true, _) => None,
         (false, Some(p)) => Some(read_master(&p)?),
@@ -52,6 +80,7 @@ fn run() -> Result<(), String> {
     if cams.is_empty() {
         return Err("at least one --cam".into());
     }
+    std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let mut handles = Vec::new();
     for (name, mac, bind) in cams {
         let out = out.clone();
@@ -101,6 +130,63 @@ fn run() -> Result<(), String> {
         let _ = h.join();
     }
     Ok(())
+}
+
+fn validate_name(name: &str) -> Result<(), String> {
+    if !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    {
+        Ok(())
+    } else {
+        Err("camera name may only contain letters, numbers, hyphens and underscores".into())
+    }
+}
+
+fn write_jpeg(out: &Path, name: &str, jpeg: &[u8]) -> std::io::Result<()> {
+    let tmp = out.join(format!(".{name}.jpg.{}.tmp", std::process::id()));
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&tmp)?;
+    let result = file.write_all(jpeg);
+    drop(file);
+    let result = result.and_then(|()| std::fs::rename(&tmp, out.join(format!("{name}.jpg"))));
+    if result.is_err() {
+        let _ = std::fs::remove_file(tmp);
+    }
+    result
+}
+
+fn run_board_camera(out: &Path, name: &str, bind: &str, key_file: &Path) -> Result<(), String> {
+    let key = read_master(key_file)?;
+    let mut receiver = BoardReceiver::new(&key)?;
+    let sock = UdpSocket::bind(bind).map_err(|e| format!("bind {bind}: {e}"))?;
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    eprintln!(
+        "cam-gateway: {name} on {} (sealed board mode)",
+        sock.local_addr().map_err(|e| e.to_string())?
+    );
+    let mut buf = [0; s1g_node_core::wire::MAX_FRAME + 1];
+    loop {
+        let (len, _) = match sock.recv_from(&mut buf) {
+            Ok(received) => received,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(format!("board datagram: {e}")),
+        };
+        // With the extra byte an oversized datagram is rejected even if recv_from truncated it.
+        if len < buf.len() {
+            if let Some(jpeg) = receiver.datagram(&buf[..len]) {
+                write_jpeg(out, name, &jpeg).map_err(|e| format!("write camera image: {e}"))?;
+            }
+        }
+    }
 }
 
 #[cfg(test)]

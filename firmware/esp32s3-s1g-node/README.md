@@ -9,6 +9,8 @@ This workspace contains the XIAO ESP32-S3 Sense camera publisher, 802.11ah relay
 | `hn-platform`, `hn-s1g`, `hn-s1gbus` | Board interfaces, radio bring-up, and SPI |
 | `hn-core` and [s1g-node-core](../../crates/camera/s1g-node-core/) | Application logic and shared radio framing |
 
+For a camera-to-laptop setup using the board publisher and Rust receiver, follow the [HaLow video walkthrough](../../docs/CAMERA-TRANSPORTS.md#halow-from-camera-to-laptop).
+
 Run the host-testable packages with `cargo +stable test --locked --manifest-path firmware/esp32s3-s1g-node/Cargo.toml` from the repo root. The four JPEGs in `fixtures/` are generated patterns for testing image sizes and transport behavior.
 
 ## Board build prerequisites

@@ -103,6 +103,7 @@ version = "0.1.0"
 dependencies = [
  "cam-link",
  "cam-seal",
+ "s1g-node-core",
 ]
 
 [[package]]
