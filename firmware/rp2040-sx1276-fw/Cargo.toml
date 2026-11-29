@@ -1,6 +1,6 @@
 [package]
 name = "rp2040-sx1276-fw"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/steelhead99x/moq-subghz"
