@@ -2,7 +2,7 @@
 //! Moved from `moq-subghz-send/src/radio.rs` and `moq-subghz-recv/src/radio.rs`.
 
 use anyhow::{bail, Result};
-use moq_subghz_licence::{RxPermit, TxPermit};
+use moq_subghz_licence::{RxPermit, Tuning, TxPermit};
 use moq_subghz_link::{
     check_packet, Link, LinkCaps, LinkError, LinkKind, Provenance, RxMeta, TxReport,
 };
@@ -39,7 +39,7 @@ pub struct Sx1276FskTx {
 
 impl Sx1276FskTx {
     /// Open the HAT for transmitting. `permit` is the gate's answer for this run; `freq_hz` must
-    /// lie inside the span it checked.
+    /// have a nominal signal span inside the checked frequencies.
     pub fn open(
         permit: &TxPermit,
         spi_hz: u32,
@@ -47,7 +47,11 @@ impl Sx1276FskTx {
         cfg: &FskConfig,
         power: i8,
     ) -> Result<Self> {
-        crate::require_covered(|hz| permit.covers_hz(hz), freq_hz)?;
+        crate::require_tx(
+            permit,
+            Tuning::nominal_fsk(u64::from(freq_hz), cfg.bitrate_bps, cfg.fdev_hz),
+            power,
+        )?;
         Ok(Sx1276FskTx {
             r: open_hat(spi_hz, freq_hz, cfg, power)?,
             toa_us: cfg.time_on_air_us(255),
@@ -145,7 +149,10 @@ impl Sx1276FskRx {
         cfg: &FskConfig,
         power: i8,
     ) -> Result<Self> {
-        crate::require_covered(|hz| permit.covers_hz(hz), freq_hz)?;
+        crate::require_covered(
+            |hz| permit.covers_hz(hz),
+            Tuning::nominal_fsk(u64::from(freq_hz), cfg.bitrate_bps, cfg.fdev_hz),
+        )?;
         let mut r = open_hat(spi_hz, freq_hz, cfg, power)?;
         r.fsk_start_receive().map_err(sx_err)?;
         Ok(Sx1276FskRx {

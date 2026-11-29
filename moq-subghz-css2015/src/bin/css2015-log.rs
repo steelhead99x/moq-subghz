@@ -60,7 +60,7 @@ struct Args {
     #[arg(long)]
     ssdv_bin: Option<String>,
     /// Treat 902-928 MHz as the amateur 33 cm band (amateur profile). Receive only: needs
-    /// licensed mode (`--licence-file`) or `--rx-amateur`
+    /// licensed mode (`--licence-file`). Use `--rx-amateur` for receive without a licence
     #[arg(long)]
     amateur: bool,
     /// Licensed or unlicensed mode and the receive rules (see docs/LICENSING.md). This tool
@@ -133,7 +133,7 @@ fn main() -> Result<()> {
             let permit = station
                 .check_start(
                     Tuning::occupied(u64::from(p.freq_hz), u64::from(p.bw_hz)),
-                    if a.amateur {
+                    if a.amateur || a.gate.rx_amateur {
                         GateProfile::AMATEUR
                     } else {
                         GateProfile::ISM

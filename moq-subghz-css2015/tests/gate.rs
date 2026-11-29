@@ -147,7 +147,7 @@ fn log_opens_the_port_only_with_a_permit() {
     );
     let e = run(&["--amateur", "--transmit"]);
     assert!(!e.contains(PORT), "{e}");
-    assert!(run(&["--amateur", "--rx-amateur"]).contains(PORT));
+    assert!(run(&["--no-licence", "--rx-amateur"]).contains(PORT));
     let keys = TempDir::new("l15log-key");
     let lic = keys.licence_file();
     assert!(run(&["--amateur", "--licence-file", lic.to_str().unwrap()]).contains(PORT));

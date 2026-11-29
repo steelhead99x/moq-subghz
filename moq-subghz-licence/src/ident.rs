@@ -1,8 +1,7 @@
 //! Station identification frames and their schedule.
 //!
-//! Only the licence ID goes on air (the operator name stays off air). Frames are built only
-//! from a [`TxPermit`] that says `station_id`, which [`crate::check_transmit`] grants only in
-//! licensed mode on an amateur profile with transmit explicitly allowed (never on ISM profiles). Plain text, never sealed.
+//! Prototype for a future Part 97 transmit implementation. The public gate issues only ISM
+//! bench transmit permits today. These never require or expose a station ID on air.
 
 use crate::config::LicenceConfig;
 use crate::gate::TxPermit;
@@ -165,10 +164,12 @@ mod tests {
         let c = LicenceConfig::from_parts(Region::Us, Some("K1AB"), Some("Test Person")).unwrap();
         let f = Flags {
             transmit: true,
+            conducted: true,
             licence: Some(&c),
             ..Flags::default()
         };
-        let p = check_transmit(Mode::Licensed, HAM, Profile::AMATEUR, &f).unwrap();
+        let rx = check_start(Mode::Licensed, HAM, Profile::AMATEUR, &f).unwrap();
+        let p = TxPermit::test_amateur(rx, c.id_interval_secs());
         (c, p)
     }
 
@@ -201,6 +202,7 @@ mod tests {
         assert!(p.is_err());
         let f = Flags {
             transmit: true,
+            conducted: true,
             ..Flags::default()
         };
         let p = check_transmit(Mode::Unlicensed, ISM, Profile::ISM, &f).unwrap();
@@ -212,6 +214,7 @@ mod tests {
         let (c, _) = setup();
         let f = Flags {
             transmit: true,
+            conducted: true,
             licence: Some(&c),
             ..Flags::default()
         };

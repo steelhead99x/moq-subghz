@@ -8,7 +8,6 @@
 use crate::band::Tuning;
 use crate::config::{resolve_path, ConfigError, LicenceConfig};
 use crate::gate::{self, Auth, Encryption, Flags, Profile, Refusal, RxPermit, TxPermit};
-use crate::ident::IdPlan;
 use crate::{Mode, Redaction};
 use std::path::{Path, PathBuf};
 
@@ -28,7 +27,7 @@ pub struct GateArgs {
     /// file that happens to sit on that machine cannot switch the mode silently.
     #[cfg_attr(feature = "cli", arg(long, conflicts_with = "licence_file"))]
     pub no_licence: bool,
-    /// Receive-only use of an amateur band without a licence. Never allows transmitting.
+    /// Select receive-only amateur operation in receiver tools. Never allows transmitting.
     #[cfg_attr(feature = "cli", arg(long))]
     pub rx_amateur: bool,
     /// Allow transmitting (still needs the gate to permit it and --i-have-an-antenna).
@@ -150,7 +149,7 @@ impl Station {
         gate::check_start(self.mode, tuning, profile, &self.flags(encryption, auth))
     }
 
-    /// May the tool open a radio to transmit on this span? Needs `--transmit`.
+    /// May the tool open a radio to transmit on this span? Requires a contained ISM bench setup.
     pub fn check_transmit(
         &self,
         tuning: Tuning,
@@ -164,6 +163,7 @@ impl Station {
     fn flags(&self, encryption: Encryption, auth: Auth) -> Flags<'_> {
         Flags {
             transmit: self.transmit,
+            conducted: self.conducted,
             encryption,
             auth,
             rx_amateur: self.rx_amateur,
@@ -171,8 +171,7 @@ impl Station {
         }
     }
 
-    /// For a tool that cannot send station identification frames (every tool today): a transmit
-    /// permit, or why not. Amateur transmit is refused. Raw bench transmit requires `--conducted`.
+    /// Compatibility entry point. Applies the full transmit gate.
     pub fn check_transmit_without_station_id(
         &self,
         tuning: Tuning,
@@ -180,13 +179,7 @@ impl Station {
         encryption: Encryption,
         auth: Auth,
     ) -> Result<TxPermit, Refusal> {
-        let permit = self.check_transmit(tuning, profile, encryption, auth)?;
-        match permit.id_plan() {
-            IdPlan::NoIdRequired if self.conducted => Ok(permit),
-            IdPlan::NoIdRequired => Err(Refusal::ConductedSetupRequired),
-            IdPlan::Schedule(_) => Err(Refusal::StationIdNotSupported),
-            IdPlan::MustNotTransmit(_) => Err(Refusal::StationIdNotSchedulable),
-        }
+        self.check_transmit(tuning, profile, encryption, auth)
     }
 
     /// [`Station::log_line`] as a `,"licence":"..."` JSON member to splice into a summary
@@ -255,9 +248,10 @@ mod tests {
     }
 
     #[test]
-    fn transmit_flag_alone_permits_unlicensed_ism_only() {
+    fn transmit_and_conducted_flags_permit_unlicensed_ism_only() {
         let a = GateArgs {
             transmit: true,
+            conducted: true,
             ..GateArgs::default()
         };
         let s = a.station_in(Env::default()).unwrap();
@@ -392,6 +386,7 @@ mod tests {
             licence_file: Some(p.clone()),
             redact_licence: true,
             transmit: true,
+            conducted: true,
             ..GateArgs::default()
         };
         let s = a.station_in(Env::default()).unwrap();

@@ -127,7 +127,7 @@ struct Args {
     #[arg(long, default_value = "moq-subghz-publish")]
     publish_bin: String,
     /// Treat 902-928 MHz as the amateur 33 cm band (amateur profile). Receive only: needs
-    /// licensed mode (`--licence-file`) or `--rx-amateur`, and no `--key-file`
+    /// licensed mode (`--licence-file`). Use `--rx-amateur` for receive without a licence, and no `--key-file`
     #[arg(long)]
     amateur: bool,
     /// Licensed or unlicensed mode and the receive rules (see docs/LICENSING.md). This tool
@@ -386,7 +386,7 @@ fn clock_check(host: &str) -> Result<()> {
 /// radio opens take the permit this returns, so they do not compile without one.
 fn receive_permit(station: &Station, a: &Args, bitrate: u32, fdev: u32) -> Result<RxPermit> {
     let (profile, encryption) = (
-        if a.amateur {
+        if a.amateur || a.gate.rx_amateur {
             Profile::AMATEUR
         } else {
             Profile::ISM
@@ -397,11 +397,10 @@ fn receive_permit(station: &Station, a: &Args, bitrate: u32, fdev: u32) -> Resul
             Encryption::None
         },
     );
-    let width = u64::from(bitrate) + 2 * u64::from(fdev);
     let centre = (a.freq * 1e6).round() as u64;
     station
         .check_start(
-            Tuning::occupied(centre, width),
+            Tuning::nominal_fsk(centre, bitrate, fdev),
             profile,
             encryption,
             Auth::None,
@@ -411,6 +410,9 @@ fn receive_permit(station: &Station, a: &Args, bitrate: u32, fdev: u32) -> Resul
 
 fn main() -> Result<()> {
     let a = Args::parse();
+    if (a.amateur || a.gate.rx_amateur) && a.key_file.is_some() {
+        bail!("amateur profiles forbid encryption (omit --key-file)");
+    }
     if let Some(h) = &a.clock_check {
         return clock_check(h);
     }

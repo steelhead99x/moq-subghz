@@ -197,7 +197,7 @@ fn transmit<'a>(
     }
     let cfg = p.css().map_err(anyhow::Error::msg)?;
     let permit = station
-        .check_transmit_without_station_id(
+        .check_transmit(
             Tuning::occupied(u64::from(p.freq_hz), u64::from(p.bw_hz)),
             GateProfile::ISM,
             if a.mode == Mode::Framed {

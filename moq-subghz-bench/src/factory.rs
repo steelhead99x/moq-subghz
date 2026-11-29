@@ -432,7 +432,7 @@ pub fn gate(station: &Station, d: Declared) -> Result<TxPermit> {
     }
     let hz = (d.freq_mhz * 1e6).round() as u64;
     let permit = station
-        .check_transmit_without_station_id(
+        .check_transmit(
             Tuning::occupied(hz, APP_WIDTH_HZ),
             Profile::ISM,
             Encryption::None,
