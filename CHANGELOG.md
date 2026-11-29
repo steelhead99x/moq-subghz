@@ -6,8 +6,9 @@
 
 * `rp2040-sx1276-fw` 0.5.2 is receive-only by default: `I` reports `tx=disabled` and `Q` answers
   `ERR tx disabled`. Transmit needs the separate `conducted-tx` build for a cabled, terminated or
-  RF-shielded bench, which also checks the tuned span and power. Releases ship this receive-only
-  build as `rp2040-sx1276-fw-rx.uf2`, never an archived transmitter image.
+  RF-shielded bench, which also checks the tuned span and power. The prebuilt image is
+  `firmware/rp2040-sx1276-fw-rx.uf2` (sha256 in `firmware/SHA256SUMS`). Releases ship this
+  receive-only build under the same name, never an archived transmitter image.
 * The shared licence gate keeps amateur modes receive-only, and raw radio operation in the host
   tools needs `--conducted`.
 
