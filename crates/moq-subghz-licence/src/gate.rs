@@ -53,11 +53,12 @@ impl Profile {
 pub struct Flags<'a> {
     /// `--transmit` was passed. Default false: never transmit.
     pub transmit: bool,
+    /// The operator confirmed a cabled, terminated or RF-shielded test setup.
+    pub conducted: bool,
     pub encryption: Encryption,
     pub auth: Auth,
     /// `--rx-amateur` was passed: receive-only use of an amateur band in unlicensed mode.
-    /// Receiving generally needs no licence, but verify your local rules. It never allows
-    /// transmitting, and it has no effect in licensed mode. Default false.
+    /// This flag is receive-only in either mode. Default false.
     pub rx_amateur: bool,
     /// The loaded licence file, if any.
     pub licence: Option<&'a LicenceConfig>,
@@ -144,6 +145,16 @@ impl TxPermit {
         self.id_interval_secs
     }
 
+    /// Build a hypothetical amateur permit only to exercise the station-ID prototype.
+    #[cfg(test)]
+    pub(crate) fn test_amateur(rx: RxPermit, interval_secs: u32) -> Self {
+        Self {
+            rx,
+            station_id: true,
+            id_interval_secs: Some(interval_secs),
+        }
+    }
+
     /// A copy with another interval, so the scheduler's refusals can be tested.
     #[cfg(test)]
     pub(crate) fn with_id_interval(mut self, secs: Option<u32>) -> Self {
@@ -185,6 +196,8 @@ pub enum Refusal {
     TransmitNotRequested,
     /// A raw radio transmitter needs an explicitly confirmed RF-contained test setup.
     ConductedSetupRequired,
+    /// The operator explicitly selected amateur reception.
+    AmateurReceiveOnly,
 }
 
 impl fmt::Display for Refusal {
@@ -203,6 +216,7 @@ impl fmt::Display for Refusal {
             Self::AuthenticationOnAmateurProfile => write!(f, "amateur profiles use no authentication until reviewed"),
             Self::StationIdNotSupported => write!(f, "amateur transmit needs station identification frames, which this tool does not send yet"),
             Self::StationIdNotSchedulable => write!(f, "the station identification interval is too short to schedule"),
+            Self::AmateurReceiveOnly => write!(f, "--rx-amateur is receive-only"),
             Self::ConductedSetupRequired => write!(f, "raw radio transmit requires --conducted and a cabled, terminated or RF-shielded test setup"),
             Self::TransmitNotRequested => write!(f, "receive-only: pass --transmit to allow transmitting"),
         }
@@ -281,8 +295,7 @@ pub fn check_start(
     Ok(permit)
 }
 
-/// May the tool transmit? Needs [`check_start`] to pass AND `--transmit`. In licensed mode on an
-/// amateur profile the permit also says to send station ID frames.
+/// Issue a transmit permit only for an ISM bench setup with explicit transmit and containment.
 pub fn check_transmit(
     mode: Mode,
     tuning: Tuning,
@@ -297,14 +310,19 @@ pub fn check_transmit(
     if !flags.transmit {
         return Err(Refusal::TransmitNotRequested);
     }
-    let station_id = mode == Mode::Licensed && profile.kind == BandKind::Amateur;
+    if profile.kind == BandKind::Amateur {
+        return Err(Refusal::StationIdNotSupported);
+    }
+    if flags.rx_amateur {
+        return Err(Refusal::AmateurReceiveOnly);
+    }
+    if !flags.conducted {
+        return Err(Refusal::ConductedSetupRequired);
+    }
     Ok(TxPermit {
         rx,
-        station_id,
-        id_interval_secs: flags
-            .licence
-            .filter(|_| station_id)
-            .map(LicenceConfig::id_interval_secs),
+        station_id: false,
+        id_interval_secs: None,
     })
 }
 
@@ -326,9 +344,43 @@ mod tests {
     }
 
     #[test]
+    fn published_gate_blocks_unsafe_transmit_even_when_called_directly() {
+        let c = cfg();
+        let requested = Flags {
+            transmit: true,
+            licence: Some(&c),
+            ..Flags::default()
+        };
+        for mode in [Mode::Unlicensed, Mode::Licensed] {
+            assert_eq!(
+                check_transmit(mode, ISM, Profile::ISM, &requested),
+                Err(Refusal::ConductedSetupRequired)
+            );
+            let receive_only = Flags {
+                conducted: true,
+                rx_amateur: true,
+                ..requested
+            };
+            assert_eq!(
+                check_transmit(mode, ISM, Profile::ISM, &receive_only),
+                Err(Refusal::AmateurReceiveOnly)
+            );
+        }
+        let contained = Flags {
+            conducted: true,
+            ..requested
+        };
+        assert_eq!(
+            check_transmit(Mode::Licensed, ISM, Profile::AMATEUR, &contained),
+            Err(Refusal::StationIdNotSupported)
+        );
+    }
+
+    #[test]
     fn a_permit_carries_the_span_it_was_checked_for() {
         let f = Flags {
             transmit: true,
+            conducted: true,
             ..Flags::default()
         };
         let t = Tuning::occupied(915_000_000, 500_000);
@@ -405,6 +457,7 @@ mod tests {
     fn unlicensed_ism_with_transmit_flag_permits_without_id() {
         let f = Flags {
             transmit: true,
+            conducted: true,
             ..Flags::default()
         };
         let p = check_transmit(Mode::Unlicensed, ISM, Profile::ISM, &f).unwrap();
@@ -455,16 +508,17 @@ mod tests {
     }
 
     #[test]
-    fn licensed_amateur_full_path() {
+    fn licensed_amateur_can_receive_but_never_transmit() {
         let c = cfg();
         let f = Flags {
             transmit: true,
             licence: Some(&c),
             ..Flags::default()
         };
-        let p = check_transmit(Mode::Licensed, HAM, Profile::AMATEUR, &f).unwrap();
-        assert!(p.station_id());
-        assert_eq!(p.id_interval_secs(), Some(600));
+        assert_eq!(
+            check_transmit(Mode::Licensed, HAM, Profile::AMATEUR, &f),
+            Err(Refusal::StationIdNotSupported)
+        );
         let rx = Flags {
             licence: Some(&c),
             ..Flags::default()
@@ -505,9 +559,10 @@ mod tests {
             check_transmit(Mode::Licensed, HAM, Profile::AMATEUR, &f),
             Err(Refusal::AuthenticationOnAmateurProfile)
         );
-        // ISM profiles in licensed mode may seal.
+        // ISM bench profiles in licensed mode may seal.
         let f = Flags {
             transmit: true,
+            conducted: true,
             encryption: Encryption::Sealed,
             licence: Some(&c),
             ..Flags::default()
@@ -558,17 +613,16 @@ mod tests {
     }
 
     #[test]
-    fn station_id_only_on_amateur_profiles_in_licensed_mode() {
+    fn a_licensed_ism_bench_permit_needs_no_on_air_station_id() {
         let c = cfg();
         let f = Flags {
             transmit: true,
+            conducted: true,
             licence: Some(&c),
             ..Flags::default()
         };
         let p = check_transmit(Mode::Licensed, ISM, Profile::ISM, &f).unwrap();
         assert!(!p.station_id() && p.id_interval_secs().is_none());
-        let p = check_transmit(Mode::Licensed, HAM, Profile::AMATEUR, &f).unwrap();
-        assert!(p.station_id() && p.id_interval_secs() == Some(600));
     }
 
     #[test]
@@ -584,6 +638,7 @@ mod tests {
     fn gate_checks_the_tuned_frequency_against_the_band_table() {
         let f = Flags {
             transmit: true,
+            conducted: true,
             ..Flags::default()
         };
         let hz = Tuning::carrier;
@@ -653,6 +708,7 @@ mod tests {
     fn project_guard_around_925_mhz() {
         let f = Flags {
             transmit: true,
+            conducted: true,
             ..Flags::default()
         };
         for t in [

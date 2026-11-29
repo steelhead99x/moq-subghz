@@ -295,11 +295,9 @@ fn transmit_permit(
     } else {
         Encryption::None
     };
-    // Occupied width of the FSK signal: the bit rate plus the deviation on both sides.
-    let width = u64::from(prof.bitrate) + 2 * u64::from(prof.fdev);
     station
-        .check_transmit_without_station_id(
-            Tuning::occupied(u64::from(freq_hz), width),
+        .check_transmit(
+            Tuning::nominal_fsk(u64::from(freq_hz), prof.bitrate, prof.fdev),
             Profile::ISM,
             encryption,
             Auth::None,

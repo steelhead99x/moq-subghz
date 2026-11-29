@@ -51,6 +51,25 @@ fn refuses_raw_transmit_without_conducted_setup() {
 }
 
 #[test]
+fn the_amateur_receive_flag_blocks_ism_transmit() {
+    let o = send(&[
+        "--rp2040",
+        PORT,
+        "--i-have-an-antenna",
+        "--transmit",
+        "--conducted",
+        "--rx-amateur",
+    ]);
+    assert!(!o.status.success());
+    assert!(
+        err(&o).contains("--rx-amateur is receive-only"),
+        "{}",
+        err(&o)
+    );
+    assert!(!reached_radio(&o), "{}", err(&o));
+}
+
+#[test]
 fn conducted_transmit_reaches_the_port() {
     let o = send(&[
         "--rp2040",

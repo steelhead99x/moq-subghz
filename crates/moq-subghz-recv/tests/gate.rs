@@ -41,7 +41,7 @@ fn an_amateur_profile_without_a_licence_or_rx_amateur_never_opens_the_port() {
     let o = recv(&["--port", PORT, "--amateur", "--transmit", "--out", out]);
     assert!(!reached_radio(&o), "{}", err(&o));
     // Positive controls: --rx-amateur, or a licence file, gets to the port.
-    let o = recv(&["--port", PORT, "--amateur", "--rx-amateur", "--out", out]);
+    let o = recv(&["--port", PORT, "--no-licence", "--rx-amateur", "--out", out]);
     assert!(reached_radio(&o), "{}", err(&o));
     let keys = TempDir::new("recv-key");
     let lic = keys.licence_file();
@@ -64,7 +64,6 @@ fn an_amateur_profile_refuses_encryption_before_the_port() {
     let o = recv(&[
         "--port",
         PORT,
-        "--amateur",
         "--rx-amateur",
         "--key-file",
         "/nonexistent/key",
