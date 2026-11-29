@@ -43,10 +43,41 @@ fn without_the_antenna_flag_the_radio_is_never_opened() {
 }
 
 #[test]
-fn with_both_flags_the_gate_lets_the_run_reach_the_port() {
-    // The positive control for the tests above: the same command with --transmit gets to the
-    // port open, which fails because the port does not exist.
+fn refuses_raw_transmit_without_conducted_setup() {
     let o = send(&["--rp2040", PORT, "--i-have-an-antenna", "--transmit"]);
+    assert!(!o.status.success());
+    assert!(err(&o).contains("--conducted"), "{}", err(&o));
+    assert!(!reached_radio(&o), "{}", err(&o));
+}
+
+#[test]
+fn the_amateur_receive_flag_blocks_ism_transmit() {
+    let o = send(&[
+        "--rp2040",
+        PORT,
+        "--i-have-an-antenna",
+        "--transmit",
+        "--conducted",
+        "--rx-amateur",
+    ]);
+    assert!(!o.status.success());
+    assert!(
+        err(&o).contains("--rx-amateur is receive-only"),
+        "{}",
+        err(&o)
+    );
+    assert!(!reached_radio(&o), "{}", err(&o));
+}
+
+#[test]
+fn conducted_transmit_reaches_the_port() {
+    let o = send(&[
+        "--rp2040",
+        PORT,
+        "--i-have-an-antenna",
+        "--transmit",
+        "--conducted",
+    ]);
     assert!(!o.status.success());
     assert!(reached_radio(&o), "{}", err(&o));
 }
@@ -102,7 +133,7 @@ fn licensed_mode_with_a_good_file_still_needs_transmit() {
     ]);
     assert!(!reached_radio(&o), "{}", err(&o));
     assert!(err(&o).contains("pass --transmit"), "{}", err(&o));
-    // With --transmit a licensed ISM run passes the gate (no station ID is needed on ISM).
+    // A licensed conducted run still needs both transmit flags.
     let o = send(&[
         "--licence-file",
         lic,
@@ -110,6 +141,7 @@ fn licensed_mode_with_a_good_file_still_needs_transmit() {
         PORT,
         "--i-have-an-antenna",
         "--transmit",
+        "--conducted",
     ]);
     assert!(reached_radio(&o), "{}", err(&o));
     assert!(!err(&o).contains(testing::ID) && !err(&o).contains(testing::NAME));

@@ -80,11 +80,12 @@ impl LicenceOpts {
     }
 
     /// The gate's arguments for a program the bench runs itself (`factory-bench`).
-    pub fn gate_args(&self, transmit: bool) -> GateArgs {
+    pub fn gate_args(&self, transmit: bool, conducted: bool) -> GateArgs {
         GateArgs {
             licence_file: self.licence_file.clone(),
             no_licence: self.licence_file.is_none(),
             transmit,
+            conducted,
             redact_licence: !self.show_licence,
             ..GateArgs::default()
         }
@@ -224,13 +225,13 @@ mod tests {
 
     #[test]
     fn gate_args_are_explicit() {
-        let a = LicenceOpts::default().gate_args(true);
+        let a = LicenceOpts::default().gate_args(true, true);
         assert!(a.no_licence && a.transmit && a.redact_licence && a.licence_file.is_none());
         let b = LicenceOpts {
             licence_file: Some("/l".into()),
             ..LicenceOpts::default()
         }
-        .gate_args(false);
+        .gate_args(false, false);
         assert!(!b.no_licence && !b.transmit && b.licence_file.is_some());
     }
 }

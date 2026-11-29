@@ -1,14 +1,13 @@
 //! The command-line side of the gate, shared by every binary that opens a radio.
 //!
-//! [`GateArgs`] holds the four flags (`--licence-file`, `--rx-amateur`, `--transmit`,
-//! `--redact-licence`); [`GateArgs::station`] loads the licence file and fixes the mode;
+//! [`GateArgs`] holds the licence and transmit flags. [`GateArgs::station`] loads the licence
+//! file and fixes the mode;
 //! [`Station`] runs the gate and is the only place that formats the licence ID and name for logs
 //! and reports.
 
 use crate::band::Tuning;
 use crate::config::{resolve_path, ConfigError, LicenceConfig};
 use crate::gate::{self, Auth, Encryption, Flags, Profile, Refusal, RxPermit, TxPermit};
-use crate::ident::IdPlan;
 use crate::{Mode, Redaction};
 use std::path::{Path, PathBuf};
 
@@ -28,13 +27,16 @@ pub struct GateArgs {
     /// file that happens to sit on that machine cannot switch the mode silently.
     #[cfg_attr(feature = "cli", arg(long, conflicts_with = "licence_file"))]
     pub no_licence: bool,
-    /// Receive-only use of an amateur band without a licence. Never allows transmitting.
+    /// Select receive-only amateur operation in receiver tools. Never allows transmitting.
     #[cfg_attr(feature = "cli", arg(long))]
     pub rx_amateur: bool,
     /// Allow transmitting (still needs the gate to permit it and --i-have-an-antenna).
     /// Without it the tool never transmits.
     #[cfg_attr(feature = "cli", arg(long))]
     pub transmit: bool,
+    /// Attest to a cabled, terminated or RF-shielded bench setup for raw radio transmission.
+    #[cfg_attr(feature = "cli", arg(long))]
+    pub conducted: bool,
     /// Write [redacted] instead of the licence ID and name in logs and reports.
     #[cfg_attr(feature = "cli", arg(long))]
     pub redact_licence: bool,
@@ -103,6 +105,7 @@ impl GateArgs {
             },
             rx_amateur: self.rx_amateur,
             transmit: self.transmit,
+            conducted: self.conducted,
         })
     }
 
@@ -123,6 +126,7 @@ pub struct Station {
     redaction: Redaction,
     rx_amateur: bool,
     transmit: bool,
+    conducted: bool,
 }
 
 impl Station {
@@ -145,7 +149,7 @@ impl Station {
         gate::check_start(self.mode, tuning, profile, &self.flags(encryption, auth))
     }
 
-    /// May the tool open a radio to transmit on this span? Needs `--transmit`.
+    /// May the tool open a radio to transmit on this span? Requires a contained ISM bench setup.
     pub fn check_transmit(
         &self,
         tuning: Tuning,
@@ -159,6 +163,7 @@ impl Station {
     fn flags(&self, encryption: Encryption, auth: Auth) -> Flags<'_> {
         Flags {
             transmit: self.transmit,
+            conducted: self.conducted,
             encryption,
             auth,
             rx_amateur: self.rx_amateur,
@@ -166,9 +171,7 @@ impl Station {
         }
     }
 
-    /// For a tool that cannot send station identification frames (every tool today): a transmit
-    /// permit, or why not. Refuses when the permit would need IDs on air, instead of
-    /// transmitting without them.
+    /// Compatibility entry point. Applies the full transmit gate.
     pub fn check_transmit_without_station_id(
         &self,
         tuning: Tuning,
@@ -176,12 +179,7 @@ impl Station {
         encryption: Encryption,
         auth: Auth,
     ) -> Result<TxPermit, Refusal> {
-        let permit = self.check_transmit(tuning, profile, encryption, auth)?;
-        match permit.id_plan() {
-            IdPlan::NoIdRequired => Ok(permit),
-            IdPlan::Schedule(_) => Err(Refusal::StationIdNotSupported),
-            IdPlan::MustNotTransmit(_) => Err(Refusal::StationIdNotSchedulable),
-        }
+        self.check_transmit(tuning, profile, encryption, auth)
     }
 
     /// [`Station::log_line`] as a `,"licence":"..."` JSON member to splice into a summary
@@ -250,9 +248,10 @@ mod tests {
     }
 
     #[test]
-    fn transmit_flag_alone_permits_unlicensed_ism_only() {
+    fn transmit_and_conducted_flags_permit_unlicensed_ism_only() {
         let a = GateArgs {
             transmit: true,
+            conducted: true,
             ..GateArgs::default()
         };
         let s = a.station_in(Env::default()).unwrap();
@@ -387,6 +386,7 @@ mod tests {
             licence_file: Some(p.clone()),
             redact_licence: true,
             transmit: true,
+            conducted: true,
             ..GateArgs::default()
         };
         let s = a.station_in(Env::default()).unwrap();
@@ -427,6 +427,27 @@ mod tests {
     }
 
     #[test]
+    fn raw_transmit_needs_conducted_setup() {
+        let mut args = GateArgs {
+            transmit: true,
+            ..GateArgs::default()
+        };
+        let open = |args: &GateArgs| {
+            args.station_in(Env::default())
+                .unwrap()
+                .check_transmit_without_station_id(
+                    Tuning::carrier(915_000_000),
+                    Profile::ISM,
+                    Encryption::None,
+                    Auth::None,
+                )
+        };
+        assert_eq!(open(&args), Err(Refusal::ConductedSetupRequired));
+        args.conducted = true;
+        assert!(open(&args).is_ok());
+    }
+
+    #[test]
     fn a_tool_without_id_frames_refuses_amateur_transmit() {
         let c = LicenceConfig::from_parts(Region::Us, Some("K1AB"), Some("Test Person")).unwrap();
         let s = Station {
@@ -435,6 +456,7 @@ mod tests {
             redaction: Redaction::Show,
             rx_amateur: false,
             transmit: true,
+            conducted: true,
         };
         let ham = Tuning::carrier(435_000_000);
         assert_eq!(

@@ -3,7 +3,7 @@
 //! Moved from `moq-subghz-send` as it was; only the `Link` wrapper at the end is new.
 
 use anyhow::{bail, Context, Result};
-use moq_subghz_licence::TxPermit;
+use moq_subghz_licence::{Tuning, TxPermit};
 use moq_subghz_link::{
     check_packet, Link, LinkCaps, LinkError, LinkKind, Provenance, RxMeta, TxReport,
 };
@@ -221,7 +221,7 @@ pub struct Rp2040Tx {
 
 impl Rp2040Tx {
     /// Open `port`, put the stick in FSK transmit at `freq_hz` and `power` dBm.
-    /// `permit` is the gate's answer for this run; `freq_hz` must lie inside the span it checked.
+    /// `permit` is the gate's answer for this run; `freq_hz` must have a nominal signal span inside the checked frequencies.
     /// `frame_toa_us` is the airtime of a 255 byte frame, which sets the write timeout.
     pub fn open(
         permit: &TxPermit,
@@ -231,7 +231,11 @@ impl Rp2040Tx {
         power: i8,
         frame_toa_us: u64,
     ) -> Result<Self> {
-        crate::require_covered(|hz| permit.covers_hz(hz), freq_hz)?;
+        crate::require_tx(
+            permit,
+            Tuning::nominal_fsk(u64::from(freq_hz), p.bitrate, p.fdev),
+            power,
+        )?;
         let (w, errs, drained) = open_rp2040(port, freq_hz, p, power)?;
         Ok(Self::new(w, errs, drained, *p, frame_toa_us))
     }

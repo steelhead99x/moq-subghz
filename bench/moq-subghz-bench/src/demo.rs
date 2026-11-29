@@ -264,6 +264,7 @@ mod tests {
             frames: "f".into(),
             antenna,
             transmit,
+            conducted: true,
             lic: Default::default(),
         }
     }

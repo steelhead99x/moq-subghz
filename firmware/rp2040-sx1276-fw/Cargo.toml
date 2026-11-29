@@ -1,12 +1,16 @@
 [package]
 name = "rp2040-sx1276-fw"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/steelhead99x/moq-subghz"
 description = "USB-serial SX1276 link-test firmware for the RP2040-based device"
 
 [workspace]
+
+[features]
+# Enable RF transmit only for a cabled and terminated or RF-shielded bench.
+conducted-tx = []
 
 [dependencies]
 sx1276 = { path = "../../vendor/sx1276" }

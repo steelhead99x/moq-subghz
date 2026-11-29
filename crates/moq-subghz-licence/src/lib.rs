@@ -1,17 +1,15 @@
 //! Licensed vs unlicensed operating mode for moq-subghz.
 //!
-//! * [`Mode::Unlicensed`]: licence-free ISM operation only. Licensed-only bands are blocked.
-//! * [`Mode::Licensed`]: operation under a radio licence (amateur or other licensed bands).
-//!   Refuses to start, transmit or enable amateur profiles unless BOTH a licence ID and a name
-//!   are configured.
+//! * [`Mode::Unlicensed`]: ISM reception or explicitly requested amateur reception.
+//! * [`Mode::Licensed`]: load a licence ID and operator name for the run.
+//!
+//! Neither mode permits amateur transmission. Transmit permits are only for contained ISM tests.
 //!
 //! The tools check the shape of a licence ID only. They cannot verify it against any database,
 //! and a plausible ID is not proof that you hold a licence. See `docs/LICENSING.md`.
 //!
-//! This crate transmits nothing. [`check_transmit`] is the gate that `moq-subghz-send`,
-//! `moq-subghz-recv` and `css2015-send` pass before they open a radio, through [`GateArgs`].
-//! The RP2040-based device firmware images shipped in this repository do not enforce it; see
-//! `docs/LICENSING.md`. Not legal advice; you are responsible for what you transmit.
+//! This crate transmits nothing. [`check_transmit`] is the gate that `moq-subghz-send`
+//! and `css2015-send` pass before opening a radio. Receivers use [`check_start`].
 
 pub mod band;
 pub mod cli;
@@ -34,10 +32,10 @@ pub use region::Region;
 /// Operating mode. The default is [`Mode::Unlicensed`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Mode {
-    /// Licence-free ISM operation only.
+    /// Operate without a licence file. Amateur reception requires explicit selection.
     #[default]
     Unlicensed,
-    /// Operation under a radio licence; needs a valid licence ID and name.
+    /// Load a licence ID and operator name. Amateur operation is receive-only.
     Licensed,
 }
 

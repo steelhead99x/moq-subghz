@@ -806,7 +806,7 @@ dependencies = [
 
 [[package]]
 name = "rp2040-sx1276-fw"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",

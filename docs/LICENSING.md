@@ -8,14 +8,14 @@ the `moq-subghz-licence` crate and how the tools use it.
 * `moq-subghz-send`, `moq-subghz-recv`, `css2015-send`, `css2015-log` and the bench crate's
   `factory-send` / `factory-bench` run the gate before they open a real
   radio (an RP2040-based device port or the board's SX1276). Transmitting needs the gate to return a permit, which
-  needs `--transmit` as well as `--i-have-an-antenna`. Without `--transmit` the senders never
+  needs `--transmit`, `--i-have-an-antenna` and `--conducted`. Without `--transmit` the senders never
   transmit; the receivers never transmit at all. The existing frequency (902-928 MHz, not within
   0.3 MHz of 925.0) and power (2 to 5 dBm) checks still run first.
 * `moq-subghz-bench` is gated too. Its orchestration commands (`run`, `rev`, `bench`, `bench-051`,
   `css2015-run`, `demo-051`) start the project's own programs, which run the gate; the bench adds
-  neither transmit flag for you, and `demo-051` runs the transmit check before it writes to the
+  no transmit opt-in flags for you, and `demo-051` runs the transmit check before it writes to the
   stick or calls the board. `factory-send` and `factory-bench` drive the **stock the HAT maker app**, which
-  cannot be queried, so they need `--transmit`, `--i-have-an-antenna` and a declaration of what the
+  cannot be queried, so they need the same transmit flags and a declaration of what the
   build on the board transmits (`--freq-mhz`, `--power-dbm`); the gate checks the declaration and runs
   on the board as well as on the laptop, before anything is read or started. **The stock build
   (868.1 MHz, up to +17 dBm) is refused**: it is outside the project's US ISM rules and the gate
@@ -42,33 +42,31 @@ the `moq-subghz-licence` crate and how the tools use it.
   permit. They still load the licence file if you give one, so a bad file is an error.
 * `css2015-log` listens only. It runs the same receive gate before opening the stick, with
   `--licence-file`, `--rx-amateur` and `--amateur` (`--transmit` has no effect).
-* **Not covered:** anything you type into a raw serial session; and the **shipped RP2040-based device firmware images**.
-  `firmware/rp2040-sx1276-fw-0.5.1.uf2` (built from the 0.5.1 source as released) still accepts any carrier and up
-  to +17 dBm on its `L` and `F` commands. `firmware/rp2040-sx1276-fw-v5.uf2` was rebuilt from the current source, which
-  refuses those, but that image has not been flashed or run, and a stick on the 0.5.1 image ignores all of this. The checks are in
-  the host tools only.
+* Current RP2040 firmware source rejects serial transmit by default. A separate
+  `conducted-tx` build allows bench transmit after a successful, in-band configuration.
+  Historical images support raw transmit and do not have this protection.
 * **Amateur transmit is not available.** The scheduler and the identification frame exist, but no
   tool sends station ID frames yet, so a transmit permit that would need them is refused
   (`moq-subghz-send` and `css2015-send` only have ISM profiles anyway). Receiving on the amateur
   profile works in `moq-subghz-recv` (`--amateur`).
 
-## Modes
+## Choose a mode
 
-| | Unlicensed (default) | Licensed |
-|---|---|---|
-| Meaning | licence-free ISM operation only (for example 915 MHz in the Americas, 868 MHz, 2.4 GHz, 802.11ah sub-GHz Wi-Fi where allowed) | operation under a radio licence (amateur or other licensed bands) |
-| Licensed-only bands | **blocked**, including receive-only starts | allowed with a valid licence |
-| Amateur profiles | blocked, except **receive-only with `--rx-amateur`** | allowed |
-| Needs a licence ID and name | no | **yes, both**, or the tool refuses to start, transmit or enable an amateur profile |
-| Station ID on air | never | only on amateur profiles, and only when transmitting is explicitly allowed. Never on ISM profiles. No tool sends them yet (see above) |
+| Use | USB receiver flags | Payload protection | Transmit |
+| --- | --- | --- | --- |
+| Licensed amateur receive | `--amateur --licence-file PATH --redact-licence` | Clear payload | Disabled |
+| Amateur receive without a licence | `--no-licence --rx-amateur` | Clear payload | Disabled |
+| ISM receive without a licence | `--no-licence` | Optional on links that support sealing | Off |
+| Raw ISM bench transmit | Sender needs `--transmit --conducted --i-have-an-antenna` | Optional on links that support sealing | RF-contained bench only |
 
-A tool is in licensed mode when it finds a licence file, and unlicensed otherwise. A file that is
-given (`--licence-file`, `MOQ_SUBGHZ_LICENCE`) but missing, or found but bad, is an error: the
-tool never falls back to unlicensed mode on a broken licence file. Only the XDG location may be
-absent.
+Use `--no-licence` to ignore any licence file set by the environment or saved on the host.
+If a licence file is explicitly supplied, a missing or invalid file stops the program.
+An amateur licence is separate from any authority to operate Part 15 equipment.
 
-The owner of this repo is not licensed yet, so no licence file ships and licensed mode cannot be
-entered without real config. The example file holds fake placeholders that the loader rejects.
+An amateur RF payload can be read by receivers in range. FCC §97.113(a)(4) generally prohibits
+messages encoded to obscure their meaning, subject to the rule's exceptions. The software does
+not send amateur RF in either mode. Securing a separate IP connection is independent of the
+RF payload. [FCC §97.113](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97#97.113)
 
 ## Flags
 
@@ -77,7 +75,8 @@ entered without real config. The example file holds fake placeholders that the l
 | `--licence-file PATH` | the licence file (the path only; the values are never taken from the command line) |
 | `--no-licence` | run unlicensed and do not look for a licence file anywhere (the bench passes this or `--licence-file` to every program) |
 | `--transmit` | allow transmitting. Default off: the tools never transmit. `moq-subghz-recv` has no transmit path and ignores it |
-| `--rx-amateur` | receive-only use of an amateur band in unlicensed mode |
+| `--conducted` | confirm a cabled, terminated or RF-shielded setup before raw radio transmit |
+| `--rx-amateur` | select amateur receive mode in either receiver. Also blocks transmit in sender tools |
 | `--redact-licence` | write `[redacted]` instead of the ID and name in logs and reports |
 | `--amateur` (`moq-subghz-recv`, `css2015-log`) | use the amateur 33 cm profile on 902-928 MHz |
 
@@ -88,17 +87,13 @@ An amateur profile always means:
 * `encryption = "forbidden"`: no ChaCha20-Poly1305 sealing and no AES payload. The gate refuses
   either (see [AMATEUR.md](AMATEUR.md)).
 * authentication none until the rule text has been reviewed.
-* receive-only unless licensed mode is valid **and** `--transmit` is passed. The default is never
-  to transmit.
+* Receive-only in either mode. A licence file and transmit flags cannot enable amateur transmit.
 
-### Receive-only on an amateur band without a licence (`--rx-amateur`)
+### Amateur receive without a licence
 
-In unlicensed mode an amateur profile is blocked unless the tool is started with the explicit
-`--rx-amateur` flag (`Flags::rx_amateur` in the gate). The flag permits receiving only. Transmitting
-on an amateur band in unlicensed mode stays blocked whatever other flags are passed, the no
-encryption and no authentication rules still apply, and the flag does nothing in licensed mode.
-Receiving generally needs no licence, but that depends on where you are and what you listen to:
-**verify your local rules** before relying on it. This page is not legal advice.
+Use `--no-licence --rx-amateur` in either USB receiver. The flag selects the same clear
+amateur receive profile as the licensed command. Sender tools refuse to open the radio for
+transmit when `--rx-amateur` is present.
 
 ## The licence file
 
@@ -135,25 +130,18 @@ There are no keys for your own ID mask or interval. Any other key is an error.
   made-up ID of the right shape passes. Holding a valid licence is your responsibility.
 * They do not check licence class, sub-band privileges, power limits for your class, or
   third-party and control-operator rules.
-* The `us` rule table is orientation, not a legal reading. Interval: station identification at
-  least every 10 minutes and at the end of a communication,
-  [47 CFR 97.119](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97/subpart-B/section-97.119).
-  The scheduler asks for an ID at the start, then a fixed 60 s before the region's limit (every
-  540 s for the US 600 s rule), and once more at the end of a run, on the monotonic clock
-  (`Instant`), so a wall-clock step cannot delay one. An interval of 60 s or less gives
-  `IdPlan::MustNotTransmit`, and a caller must match every `IdPlan` arm.
 * **Region `other` is blocked.** Only the US is enabled. A licence file with `region = "other"`
   is rejected, and there is no way to supply your own ID mask or interval. A country is added
   only after its rules have been reviewed with citations (ID shape, identification interval and
   a band table in `band.rs`). The code is structured so adding one is a small, reviewable change.
 
-## Station ID on air
+## Station ID
 
-In licensed mode, on an amateur profile only, and only when transmitting is explicitly allowed
-(`--transmit`), a permit calls for identification frames: `MQID`, a version byte, a length and the
-ID in clear text (`ident.rs`). The **operator name is never sent on air**. Frames are never
-sealed. In unlicensed mode, and on ISM profiles in licensed mode, there are none. **No tool sends
-them yet**, so the tools refuse such a permit instead of transmitting without the ID.
+The public transmit gate cannot issue an amateur permit. The clear-text station ID frame and
+scheduler are prototypes. They run in tests without transmitting. A real implementation must
+meet FCC §97.119, including identification on the transmitting channel at the end of each
+communication and at least every ten minutes during a communication.
+[47 CFR §97.119](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-D/part-97#97.119)
 
 ## Logs, reports and privacy
 
@@ -177,11 +165,11 @@ does not replace looking at what you publish.
 use moq_subghz_licence::{Auth, Encryption, GateArgs, Profile, Tuning};
 // clap: #[command(flatten)] gate: GateArgs   (feature "cli"; default: never transmit)
 let station = args.gate.station()?;
-let permit = station.check_transmit_without_station_id(
+let permit = station.check_transmit(
     Tuning::occupied(freq_hz, width_hz), Profile::ISM, Encryption::None, Auth::None)?;
 // open the radio with the permit; there is no other way to build one
 ```
 
-`check_start` is the same checks without the `--transmit` requirement. A `Permit` has private
-fields and only the gate builds one. `Permit::id_plan()` returns an `IdPlan` that must be matched
-(`NoIdRequired`, `Schedule`, `MustNotTransmit`). Refusals carry no values.
+`check_start` issues a receive permit. Only the gate can construct a transmit permit, and it
+requires a contained ISM bench setup. No amateur profile can obtain one. Refusals carry no
+licence values.
