@@ -33,7 +33,7 @@ pub extern "C" fn app_main() {
 }
 
 fn run() {
-    say("\ns1g camera-publisher (core backend ");
+    say("\n802.11ah camera-publisher (core backend ");
     say(s1g_node_core::BACKEND);
     say(")\n");
     let rr = os::reset_reason();

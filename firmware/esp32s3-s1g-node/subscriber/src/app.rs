@@ -27,7 +27,7 @@ pub extern "C" fn app_main() {
 }
 
 fn run() {
-    say("\ns1g subscriber (core backend ");
+    say("\n802.11ah subscriber (core backend ");
     say(s1g_node_core::BACKEND);
     say(")\n");
     let rr = os::reset_reason();

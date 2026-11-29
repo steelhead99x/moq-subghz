@@ -134,7 +134,7 @@ fn run() {
 /// Start-up: banner, config, the 802.11ah link, the 915 MHz side, the socket. Its own frame, gone before the loop runs.
 #[inline(never)]
 fn boot() -> Option<alloc::boxed::Box<Relay>> {
-    say("\ns1g relay, mode passthrough (core backend ");
+    say("\n802.11ah relay, mode passthrough (core backend ");
     say(s1g_node_core::BACKEND);
     say(")\n");
     say(&alloc::format!(

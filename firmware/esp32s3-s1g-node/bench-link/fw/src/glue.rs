@@ -181,7 +181,7 @@ pub fn run_id() -> u64 {
 
 /// Boot lines: role, reset reason, configuration echo (everything the collector needs to model the PHY rate).
 pub fn banner(role: &str, ladder: &[Step]) {
-    os::print(&alloc::format!("\ns1g link bench {role} (core backend {}), ladder {} ({} steps, {} ms each)\n", s1g_node_core::BACKEND, hn_bench_config::LADDER_NAME, ladder.len(), hn_bench_config::STEP_MS));
+    os::print(&alloc::format!("\n802.11ah link bench {role} (core backend {}), ladder {} ({} steps, {} ms each)\n", s1g_node_core::BACKEND, hn_bench_config::LADDER_NAME, ladder.len(), hn_bench_config::STEP_MS));
     let rr = os::reset_reason();
     os::print(&alloc::format!("boot: reset reason {} ({})\n", rr, hn_core::report::reset_reason_name(rr)));
     let mut o = String::new();
